@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>坦克动荡</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+html,body{width:100%;height:100%;overflow:hidden;background:#0f0f1a;
+  font-family:'Arial Rounded MT Bold','Helvetica Neue',system-ui,sans-serif;}
+canvas{display:block;touch-action:none;}
+#wrap{position:fixed;inset:0;}
+#hud{position:fixed;top:0;left:0;right:0;z-index:10;height:56px;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:0 16px;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(15,15,26,0.98) 60%,transparent);}
+.score{display:flex;align-items:center;gap:6px;}
+.pip{width:10px;height:10px;border-radius:50%;}
+.you-pip{background:#4fc3f7;box-shadow:0 0 8px #4fc3f7;}
+.ai-pip{background:#ef5350;box-shadow:0 0 8px #ef5350;}
+.score-label{font-size:12px;font-weight:800;letter-spacing:2px;color:#ffffff55;}
+.num{font-size:30px;font-weight:900;line-height:1;}
+.you-num{color:#4fc3f7;}
+.ai-num{color:#ef5350;}
+#aiLvl{font-size:10px;color:#ef535055;margin-left:4px;font-weight:700;}
+.screen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;padding:24px;
+  background:linear-gradient(160deg,#0d0d20 0%,#0a0a14 100%);}
+.screen.hidden{display:none;}
+.title{font-size:56px;font-weight:900;letter-spacing:2px;line-height:1;margin-bottom:4px;
+  background:linear-gradient(135deg,#4fc3f7,#7986cb,#ef5350);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.sub{font-size:11px;font-weight:800;letter-spacing:8px;color:#ffffff22;text-transform:uppercase;}
+.hint{margin-top:18px;font-size:11px;font-weight:700;letter-spacing:4px;color:#ffffff30;}
+#mapBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;width:100%;max-width:360px;}
+.btn{margin-top:0;padding:0;border:none;border-radius:16px;
+  font-family:inherit;font-weight:800;letter-spacing:1px;
+  cursor:pointer;pointer-events:auto;position:relative;overflow:hidden;
+  transition:transform .08s,filter .08s;}
+.btn:active{transform:scale(0.96);filter:brightness(0.88);}
+.mapBtn{padding:14px 16px;font-size:13px;line-height:1.6;
+  background:linear-gradient(145deg,#1a2a4a,#151f35);
+  color:#b3e5fc;border:1px solid rgba(79,195,247,0.15);
+  box-shadow:0 4px 0 #0a1020,0 6px 20px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.05);}
+.mapBtn small{display:block;font-size:10px;opacity:0.45;font-weight:700;letter-spacing:2px;margin-top:2px;}
+.main-btn{margin-top:20px;padding:14px 48px;font-size:15px;font-weight:900;letter-spacing:1px;
+  background:linear-gradient(135deg,#4fc3f7,#7986cb);
+  color:#0a0a14;border-radius:100px;
+  box-shadow:0 4px 0 #1a3a5c,0 8px 28px rgba(79,195,247,0.3),inset 0 1px 0 rgba(255,255,255,0.2);}
+.main-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1a3a5c;}
+.ghost-btn{margin-top:10px;padding:10px 28px;font-size:12px;font-weight:700;letter-spacing:2px;
+  background:rgba(255,255,255,0.05);color:#ffffff40;
+  border-radius:100px;border:1px solid rgba(255,255,255,0.08);}
+.result{font-size:44px;font-weight:900;letter-spacing:2px;margin-bottom:6px;line-height:1;}
+.result-icon{font-size:48px;margin-bottom:8px;line-height:1;}
+.result.win{color:#4fc3f7;text-shadow:0 0 30px #4fc3f770;}
+.result.lose{color:#ef5350;text-shadow:0 0 30px #ef535070;}
+.stat{font-size:13px;color:#ffffff35;letter-spacing:3px;margin:6px 0;font-weight:700;}
+#ctrl{position:fixed;inset:0;z-index:15;pointer-events:none;opacity:0;transition:opacity .3s;}
+#ctrl.on{opacity:1;}
+#stick{position:fixed;left:20px;bottom:20px;width:90px;height:90px;border-radius:50%;
+  background:rgba(255,255,255,0.04);border:1.5px solid rgba(255,255,255,0.1);
+  box-shadow:0 0 0 6px rgba(255,255,255,0.02),inset 0 0 20px rgba(0,0,0,0.3);
+  pointer-events:auto;}
+#knob{position:absolute;left:20px;top:20px;width:50px;height:50px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#67e8f9,#0ea5e9);
+  border:2px solid rgba(255,255,255,0.4);
+  box-shadow:0 4px 12px rgba(14,165,233,0.5);}
+#fire{position:fixed;right:20px;bottom:20px;width:90px;height:90px;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#fb923c,#dc2626);
+  border:2px solid rgba(255,255,255,0.2);color:#fff;font-size:13px;font-weight:900;letter-spacing:1px;
+  box-shadow:0 5px 0 #7f1d1d,0 8px 32px rgba(220,38,38,0.5),inset 0 1px 0 rgba(255,200,150,0.3);
+  pointer-events:auto;transition:transform .06s,box-shadow .06s;}
+#fire:active{transform:translateY(4px);box-shadow:0 1px 0 #7f1d1d,0 2px 8px rgba(220,38,38,0.3);}
+#layoutBtn{position:fixed;right:8px;bottom:8px;width:32px;height:32px;border-radius:50%;
+  background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);
+  color:rgba(255,255,255,0.3);font-size:14px;z-index:50;pointer-events:auto;cursor:pointer;}
+#layoutDone{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  z-index:60;padding:12px 36px;border:none;border-radius:100px;
+  background:linear-gradient(135deg,#4fc3f7,#7986cb);color:#0a0a14;font-size:15px;
+  font-weight:900;letter-spacing:2px;cursor:pointer;
+  box-shadow:0 4px 0 #1a3a5c,0 8px 32px rgba(79,195,247,0.35);}
+.drag-hint{display:none;position:fixed;top:0;left:0;right:0;bottom:0;
+  background:rgba(0,0,0,0.5);backdrop-filter:blur(2px);z-index:45;pointer-events:none;}
+.drag-hint.on{display:block;}
+#pauseBtn{position:fixed;top:11px;right:14px;z-index:25;width:34px;height:34px;
+  border-radius:50%;background:rgba(255,255,255,0.07);
+  border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.5);
+  font-size:14px;pointer-events:auto;}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+
+<div id="fpsDisplay" style="position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:11;font-size:10px;font-weight:800;color:rgba(255,255,255,0.2);letter-spacing:2px;pointer-events:none;">-- fps</div>
+<div id="hud">
+  <div class="score"><span class="pip you-pip"></span><span class="score-label">你</span><span class="num you-num" id="sYou">0</span></div>
+  
+  <div class="score"><span class="num ai-num" id="sAi">0</span><span id="aiLvl"></span><span class="score-label">电脑</span><span class="pip ai-pip"></span></div>
+</div>
+
+<div class="screen" id="startScreen">
+  <div class="title">坦克动荡</div>
+  <div class="sub">TANK TROUBLE</div>
+  <div class="hint">选择地图模式</div>
+  <div id="mapBtns">
+    <button class="btn mapBtn" data-map="1">地图一<br><small>经典迷宫</small></button>
+    <button class="btn mapBtn" data-map="2">地图二<br><small>迷宫 + 轨迹</small></button>
+    <button class="btn mapBtn" data-map="3">地图三<br><small>空旷竞技场</small></button>
+    <button class="btn mapBtn" data-map="4">地图四<br><small>空旷 + 轨迹</small></button>
+  </div>
+  <button class="btn mapBtn" data-map="5" style="margin-top:14px;width:calc(100% - 0px);background:linear-gradient(135deg,#ef5350,#b71c1c);">
+    ⚔️ 1v3 地狱模式<br><small>三台电脑 · 常开轨迹+预瞄线</small>
+  </button>
+  <button class="btn mapBtn" data-map="6" style="margin-top:10px;width:calc(100% - 0px);background:linear-gradient(135deg,#10b981,#065f46);">
+    🎯 训练营<br><small>练习模式 · 无计分 · AI只躲不攻</small>
+  </button>
+</div>
+
+<div class="screen hidden" id="roundScreen">
+  <div class="result" id="roundResult"></div>
+  <div class="stat" id="roundStat"></div>
+  <button class="btn main-btn" id="nextBtn">下一回合</button>
+  <button class="btn ghost-btn" id="menuBtn1">切换地图</button>
+</div>
+
+<div class="screen hidden" id="overScreen">
+  <div class="result" id="overResult"></div>
+  <div class="stat" id="overStat"></div>
+  <button class="btn main-btn" id="againBtn">再来一局</button>
+  <button class="btn ghost-btn" id="menuBtn2">切换地图</button>
+</div>
+
+<!-- 暂停按钮 -->
+<button id="pauseBtn" style="display:none;">⏸</button>
+
+<!-- 暂停菜单 -->
+<div id="pauseMenu" class="screen hidden" style="z-index:30;">
+  <div style="color:#fff;font-size:22px;font-weight:bold;letter-spacing:3px;margin-bottom:24px;">已暂停</div>
+  <button class="btn main-btn" id="resumeBtn">继续游戏</button>
+  <button class="btn ghost-btn" id="pauseMenuBtn">返回主页面</button>
+</div>
+
+<button id="layoutBtn">⚙️</button>
+<button id="layoutDone">完成</button>
+<div class="drag-hint" id="dragHint"></div>
+<div id="ctrl">
+  <div id="stick"><div id="knob"></div></div>
+  <button id="fire">开火</button>
+  <button id="revealBtn" style="display:none;position:fixed;left:50%;margin-left:-20px;bottom:120px;width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%;background:rgba(100,100,100,0.5);border:2px solid rgba(255,255,255,0.2);color:#fff;font-size:16px;box-shadow:0 3px 0 #333;pointer-events:auto;z-index:20;padding:0;">👁</button>
+  <button id="aimBtn" style="display:none;position:fixed;left:50%;margin-left:-20px;bottom:72px;width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%;background:rgba(100,100,100,0.5);border:2px solid rgba(255,255,255,0.2);color:#fff;font-size:16px;box-shadow:0 3px 0 #333;pointer-events:auto;z-index:20;padding:0;">🎯</button>
+  <button id="rapidBtn" style="display:none;position:fixed;left:50%;margin-left:-20px;bottom:90px;width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%;background:rgba(100,100,100,0.5);border:2px solid rgba(255,255,255,0.2);color:#fff;font-size:16px;box-shadow:0 3px 0 #333;pointer-events:auto;z-index:20;padding:0;">💨</button>
+  <button id="laserBtn" style="display:none;position:fixed;left:50%;margin-left:-20px;bottom:24px;width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%;background:rgba(100,100,100,0.5);border:2px solid rgba(255,255,255,0.2);color:#fff;font-size:16px;box-shadow:0 3px 0 #333;pointer-events:auto;z-index:20;padding:0;">⚡</button>
+</div>
+
+<script>
+(()=>{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const DPR=Math.min(devicePixelRatio||1,2.5);
+let W,H;
+
+// ---- 常量 ----
+const WIN=999; // 无上限，靠aiLevel判断难度
+let aiLevel=0; // AI死一次+1，无上限
+
+
+let COLS=8,ROWS=7;
+let CELL=46;
+const WALL_T=3;
+let R=12;
+const TURN_SPD=0.12;
+const AI_TURN_SPD=0.12;
+const AI_MOVE_SPD=1.4;
+const MOVE_SPD=1.4;
+const BULLET_SPD=1.5;
+const BULLET_LIFE=5000;
+const BULLET_R=3;
+const MAX_BULLETS=5;
+
+let ox,oy,walls=[],wallGrid=[];
+
+function nearWalls(x,y){
+  const c=Math.max(0,Math.min(COLS-1,Math.floor((x-ox)/CELL)));
+  const r=Math.max(0,Math.min(ROWS-1,Math.floor((y-oy)/CELL)));
+  return wallGrid[r]?wallGrid[r][c]||walls:walls;
+}
+
+function layout(){
+  W=innerWidth;H=innerHeight;
+  cv.style.width=W+'px';cv.style.height=H+'px';
+  cv.width=Math.floor(W*DPR);cv.height=Math.floor(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const pad=0;
+  const hudH=56;
+  const ctrlH=80;
+  const availW=W-pad*2, availH=H-hudH-ctrlH-pad*2;
+  if(COLS*CELL>availW||ROWS*CELL>availH){
+    CELL=Math.floor(Math.min(availW/COLS,availH/ROWS));
+    R=Math.max(7,Math.round(12*CELL/46));
+  }
+  const mw=COLS*CELL, mh=ROWS*CELL;
+  ox=Math.round((W-mw)/2);
+  oy=hudH;
+}
+layout();
+CELL=46;COLS=8;ROWS=7;R=12; // 初始默认，spawnRound会重设
+
+// ---- 迷宫生成 ----
+function genTraining(){
+  walls=[];
+  function seg(x1,y1,x2,y2){walls.push({x1:ox+x1,y1:oy+y1,x2:ox+x2,y2:oy+y2});}
+  // 外框
+  seg(0,0,COLS*CELL,0);seg(0,ROWS*CELL,COLS*CELL,ROWS*CELL);
+  seg(0,0,0,ROWS*CELL);seg(COLS*CELL,0,COLS*CELL,ROWS*CELL);
+  // 随机散落短掩体：随机位置、随机方向、随机长度
+  const count=8+Math.floor(Math.random()*5); // 8-12个掩体
+  for(let i=0;i<count;i++){
+    const c=1+(Math.random()*(COLS-2))|0;
+    const r=1+(Math.random()*(ROWS-2))|0;
+    const x=c*CELL,y=r*CELL;
+    const len=(0.6+Math.random()*0.8)*CELL; // 0.6~1.4格长
+    if(Math.random()<0.5){
+      // 水平
+      seg(x,y,x+len,y);
+    } else {
+      // 垂直
+      seg(x,y,x,y+len);
+    }
+  }
+  // 空间哈希
+  wallGrid=[];
+  for(let r=0;r<ROWS;r++){wallGrid.push([]);for(let c=0;c<COLS;c++)wallGrid[r].push([]);}
+  for(const w of walls){
+    const c1=Math.floor((Math.min(w.x1,w.x2)-ox)/CELL);
+    const r1=Math.floor((Math.min(w.y1,w.y2)-oy)/CELL);
+    const c2=Math.floor((Math.max(w.x1,w.x2)-ox)/CELL);
+    const r2=Math.floor((Math.max(w.y1,w.y2)-oy)/CELL);
+    for(let r=Math.max(0,r1-1);r<=Math.min(ROWS-1,r2+1);r++)
+      for(let c=Math.max(0,c1-1);c<=Math.min(COLS-1,c2+1);c++)
+        wallGrid[r][c].push(w);
+  }
+}
+
+function genMaze(){
+  const cells=[];
+  for(let r=0;r<ROWS;r++){cells.push([]);for(let c=0;c<COLS;c++)cells[r].push({N:true,S:true,E:true,W:true,v:false});}
+  // 直接在cell上存r/c坐标，避免每次O(N²) findIndex
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){cells[r][c].r=r;cells[r][c].c=c;}
+  let cur=cells[0][0];cur.v=true;const stk=[cur];
+  while(stk.length){
+    const nb=[];
+    const rr=cur.r,cc=cur.c;
+    if(rr>0&&!cells[rr-1][cc].v)nb.push(['N',cells[rr-1][cc]]);
+    if(rr<ROWS-1&&!cells[rr+1][cc].v)nb.push(['S',cells[rr+1][cc]]);
+    if(cc<COLS-1&&!cells[rr][cc+1].v)nb.push(['E',cells[rr][cc+1]]);
+    if(cc>0&&!cells[rr][cc-1].v)nb.push(['W',cells[rr][cc-1]]);
+    if(nb.length){
+      const[d,nx]=nb[(Math.random()*nb.length)|0];
+      if(d==='N'){cur.N=false;nx.S=false;}
+      if(d==='S'){cur.S=false;nx.N=false;}
+      if(d==='E'){cur.E=false;nx.W=false;}
+      if(d==='W'){cur.W=false;nx.E=false;}
+      nx.v=true;stk.push(cur);cur=nx;
+    }else cur=stk.pop();
+  }
+  // 随机拆一些墙让空间更开阔
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(Math.random()<0.35){
+      if(c<COLS-1){cells[r][c].E=false;cells[r][c+1].W=false;}
+      else if(r<ROWS-1){cells[r][c].S=false;cells[r+1][c].N=false;}
+    }
+  }
+  walls=[];
+  function seg(x1,y1,x2,y2){walls.push({x1:ox+x1,y1:oy+y1,x2:ox+x2,y2:oy+y2});}
+  seg(0,0,COLS*CELL,0);seg(0,ROWS*CELL,COLS*CELL,ROWS*CELL);
+  seg(0,0,0,ROWS*CELL);seg(COLS*CELL,0,COLS*CELL,ROWS*CELL);
+  if(mapMode===1||mapMode===2||mapMode===5){
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+      const x=c*CELL,y=r*CELL;
+      if(cells[r][c].S&&r<ROWS-1)seg(x,y+CELL,x+CELL,y+CELL);
+      if(cells[r][c].E&&c<COLS-1)seg(x+CELL,y,x+CELL,y+CELL);
+    }
+  }
+  // 空间哈希：每格存相邻墙壁
+  wallGrid=[];
+  for(let r=0;r<ROWS;r++){wallGrid.push([]);for(let c=0;c<COLS;c++)wallGrid[r].push([]);}
+  for(const w of walls){
+    const c1=Math.floor((Math.min(w.x1,w.x2)-ox)/CELL);
+    const r1=Math.floor((Math.min(w.y1,w.y2)-oy)/CELL);
+    const c2=Math.floor((Math.max(w.x1,w.x2)-ox)/CELL);
+    const r2=Math.floor((Math.max(w.y1,w.y2)-oy)/CELL);
+    for(let r=Math.max(0,r1-1);r<=Math.min(ROWS-1,r2+1);r++)
+      for(let c=Math.max(0,c1-1);c<=Math.min(COLS-1,c2+1);c++)
+        wallGrid[r][c].push(w);
+  }
+}
+
+function closestOnSeg(px,py,w){
+  const dx=w.x2-w.x1,dy=w.y2-w.y1,L2=dx*dx+dy*dy||1;
+  const t=Math.max(0,Math.min(1,((px-w.x1)*dx+(py-w.y1)*dy)/L2));
+  return{x:w.x1+t*dx,y:w.y1+t*dy};
+}
+
+// 计算一颗子弹的完整弹道路径点
+function calcBulletPath(b){
+  const bmag=Math.hypot(b.vx,b.vy)||1;
+  let bx=b.x,by=b.y,bvx=b.vx/bmag,bvy=b.vy/bmag,bd=0,bn=0;
+  const step=5;
+  const speedPxPerMs=bmag/16; // 子弹每ms走多少px
+  const pts=[{x:bx,y:by,t:0}]; // t=到达这个点需要多少ms
+  const totalDist=BULLET_LIFE/16*BULLET_SPD; // 子弹完整生命周期飞行距离
+  while(bd<totalDist){
+    bx+=bvx*step;by+=bvy*step;bd+=step;
+    if(bx<ox||bx>ox+COLS*CELL||by<oy||by>oy+ROWS*CELL)break;
+    if(!b.ghost){
+      for(const w of walls){
+        const cp=closestOnSeg(bx,by,w);
+        let ex=bx-cp.x,ey=by-cp.y,ed=Math.hypot(ex,ey);
+        if(ed<BULLET_R+WALL_T/2){
+          if(ed<.001){ed=1;ex=0;ey=-1;}
+          const nx=ex/ed,ny=ey/ed,dot=bvx*nx+bvy*ny;
+          bvx-=2*dot*nx;bvy-=2*dot*ny;
+          const ss=Math.hypot(bvx,bvy)||1;bvx/=ss;bvy/=ss;
+          bx+=nx*(BULLET_R+WALL_T/2-ed);by+=ny*(BULLET_R+WALL_T/2-ed);
+          pts.push({x:bx,y:by,t:bd/bmag*16});bn++;if(bn>8)break;break;
+        }
+      }
+    }
+    pts.push({x:bx,y:by,t:bd/bmag*16}); // t单位ms
+  }
+  return pts;
+}
+
+function ptSegDist(px,py,ax,ay,bx,by){
+  const dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;
+  if(L2<0.001)return Math.hypot(px-ax,py-ay);
+  const t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/L2));
+  return Math.hypot(px-ax-t*dx,py-ay-t*dy);
+}
+
+// 每帧缓存所有子弹弹道（AI和绘制共用）
+let bulletPaths=[];
+
+function bfsNextDir(fx,fy,tx,ty){
+  const gc=v=>Math.max(0,Math.min(COLS-1,Math.floor((v-ox)/CELL)));
+  const gr=v=>Math.max(0,Math.min(ROWS-1,Math.floor((v-oy)/CELL)));
+  const sc=gc(fx),sr=gr(fy),ec=gc(tx),er=gr(ty);
+  if(sc===ec&&sr===er)return null;
+  function passable(r1,c1,r2,c2){
+    // 两个格子中心的中点
+    const mx=ox+(c1+c2)*CELL/2+CELL/2;
+    const my=oy+(r1+r2)*CELL/2+CELL/2;
+    for(const w of nearWalls(mx,my)){
+      const cp=closestOnSeg(mx,my,w);
+      if(Math.hypot(mx-cp.x,my-cp.y)<WALL_T/2+2)return false;
+    }
+    return true;
+  }
+  const vis=Array.from({length:ROWS},()=>new Array(COLS).fill(false));
+  const prev=Array.from({length:ROWS},()=>new Array(COLS).fill(null));
+  const q=[[sr,sc]];vis[sr][sc]=true;
+  let found=false;
+  outer:while(q.length){
+    const[r,c]=q.shift();
+    for(const[dr,dc] of[[-1,0],[1,0],[0,-1],[0,1]]){
+      const nr=r+dr,nc=c+dc;
+      if(nr<0||nr>=ROWS||nc<0||nc>=COLS||vis[nr][nc])continue;
+      if(!passable(r,c,nr,nc))continue;
+      vis[nr][nc]=true;prev[nr][nc]=[r,c];
+      if(nr===er&&nc===ec){found=true;break outer;}
+      q.push([nr,nc]);
+    }
+  }
+  if(!found)return null;
+  let r=er,c=ec;
+  while(prev[r][c]&&!(prev[r][c][0]===sr&&prev[r][c][1]===sc)){[r,c]=prev[r][c];}
+  return{x:ox+c*CELL+CELL/2,y:oy+r*CELL+CELL/2};
+}
+
+// ---- 游戏状态 ----
+let you,ai,ai2,ai3,bullets,explosions,powerup,roundActive,trainingPowerups=[];
+let aiList=[]; // 当前局所有AI，方便统一处理
+let sYou=0,sAi=0;
+let mapMode=1;
+
+// AI自适应学习参数
+const aiLearn={
+  entityR: R*2.5,      // 实体检测半径（被直射打死时增大）
+  pathR: R*3,          // 弹道预警半径（被弹射打死时增大）
+  fireTol: 0.15,       // 开火容差（自杀时收紧）
+  bfsInterval: 100,    // BFS更新间隔ms（追不上时缩短）
+  deaths: 0,           // 累计死亡次数
+};
+
+// ── Q表强化学习 ──────────────────────────────────────
+// 状态：子弹方向(8) × 子弹距离(3) × 敌人方向(8) = 192
+// 动作：16方向 + 原地 = 17，共3264个Q值
+const Q_ACTIONS=17;
+const Q_STATES=192;
+const ALPHA=0.15;  // 学习率
+const GAMMA=0.9;   // 折扣因子
+let qEpsilon=0.3;  // 初始探索率，随对局衰减
+
+let qTable;
+try{
+  const saved=localStorage.getItem('tankAI_Q');
+  qTable=saved?new Float32Array(JSON.parse(saved)):new Float32Array(Q_STATES*Q_ACTIONS);
+}catch(e){
+  qTable=new Float32Array(Q_STATES*Q_ACTIONS);
+}
+
+function saveQ(){
+  try{localStorage.setItem('tankAI_Q',JSON.stringify(Array.from(qTable)));}catch(e){}
+}
+
+function getQState(aiX,aiY,youX,youY,nearBullet,nearDist){
+  const bDir=nearBullet?Math.floor(((Math.atan2(nearBullet.y-aiY,nearBullet.x-aiX)+Math.PI*2)%(Math.PI*2)/(Math.PI*2)*8))%8:0;
+  const bDist=nearDist<CELL*2?0:nearDist<CELL*4?1:2;
+  const yDir=Math.floor(((Math.atan2(youY-aiY,youX-aiX)+Math.PI*2)%(Math.PI*2)/(Math.PI*2)*8))%8;
+  return (bDir*3+bDist)*8+yDir;
+}
+
+function getBestQAction(state){
+  let best=0,bestV=-Infinity;
+  for(let a=0;a<Q_ACTIONS;a++){
+    const v=qTable[state*Q_ACTIONS+a];
+    if(v>bestV){bestV=v;best=a;}
+  }
+  return best;
+}
+
+function qActionToAngle(action){
+  if(action===16)return null; // 原地不动
+  return action/16*Math.PI*2;
+}
+
+// 每帧更新Q值
+let qLastState=-1,qLastAction=-1,qSurviveFrames=0;
+
+function mkTank(x,y,a,col,dark){
+  return{x,y,a,color:col,dark,cd:0,alive:true};
+}
+
+function spawnRound(){
+  // 固定格子大小，每局不变
+  const pad=0;
+  const availW=innerWidth-pad*2;
+  const availH=innerHeight-56-80-pad*2;
+  COLS=8; ROWS=6;
+  CELL=Math.floor(Math.min(availW/COLS, availH/ROWS));
+  // R = CELL/6，保证走廊能容纳3个坦克身位（3*2R = CELL）
+  R=Math.max(6,Math.floor(CELL/6));
+  layout();
+  if(mapMode===6)genTraining();else genMaze();
+  // 随机复活点：在格子中心随机选，确保间距足够
+  function randSpawn(occupied){
+    for(let t=0;t<100;t++){
+      const c=(Math.random()*COLS)|0,r=(Math.random()*ROWS)|0;
+      const x=ox+c*CELL+CELL/2,y=oy+r*CELL+CELL/2;
+      if(occupied.every(p=>Math.hypot(x-p.x,y-p.y)>CELL*2))
+        return{x,y};
+    }
+    // 兜底：四角
+    const corners=[
+      {x:ox+CELL*.5,y:oy+CELL*.5},
+      {x:ox+COLS*CELL-CELL*.5,y:oy+ROWS*CELL-CELL*.5},
+      {x:ox+COLS*CELL-CELL*.5,y:oy+CELL*.5},
+      {x:ox+CELL*.5,y:oy+ROWS*CELL-CELL*.5},
+    ];
+    return corners[occupied.length%4];
+  }
+
+  const sp=[];
+  const s0=randSpawn(sp);sp.push(s0);
+  const s1=randSpawn(sp);sp.push(s1);
+  you=mkTank(s0.x,s0.y,Math.random()*Math.PI*2,'#4fc3f7','#0277bd');
+  ai =mkTank(s1.x,s1.y,Math.random()*Math.PI*2,'#ef5350','#b71c1c');
+  ai2=null;ai3=null;
+  if(mapMode===5||mapMode===6){
+    const s2=randSpawn(sp);sp.push(s2);
+    const s3=randSpawn(sp);sp.push(s3);
+    ai2=mkTank(s2.x,s2.y,Math.random()*Math.PI*2,'#ff9800','#e65100');
+    ai3=mkTank(s3.x,s3.y,Math.random()*Math.PI*2,'#9c27b0','#4a148c');
+    you.reveal=revealOn?Infinity:0;you.aim=aimOn?Infinity:0;
+    if(laserOn){you.weapon='laser';you.wammo=Infinity;}
+  }
+  aiList=mapMode===5||mapMode===6?[ai,ai2,ai3]:[ai];
+  bullets=[];explosions=[];roundActive=true;powerup=null;trainingPowerups=[];
+  if(mapMode!==6)setTimeout(()=>placePowerup(),3000+Math.random()*3000);
+  if(mapMode===6)placeTrainingPowerups();
+}
+
+function placeTrainingPowerups(){
+  // 7种道具整齐摆一排在地图中央
+  const types=['gatling','frag','laser','reveal','shrink','ghost','aim'];
+  const y=oy+ROWS*CELL-CELL*0.5;
+  const totalW=(types.length-1)*CELL*1.1;
+  const startX=ox+COLS*CELL/2-totalW/2;
+  trainingPowerups=types.map((type,i)=>({
+    x:startX+i*CELL*1.1, y, type, t:0, permanent:true
+  }));
+}
+
+function placePowerup(){
+  if(!roundActive)return;
+  const types=['gatling','frag','laser','reveal','shrink','ghost','aim'];
+  for(let t=0;t<30;t++){
+    const c=(Math.random()*COLS)|0,r=(Math.random()*ROWS)|0;
+    const x=ox+c*CELL+CELL/2,y=oy+r*CELL+CELL/2;
+    if(Math.hypot(x-you.x,y-you.y)<CELL*1.5)continue;
+    if(aiList.some(a=>a&&Math.hypot(x-a.x,y-a.y)<CELL*1.5))continue;
+    powerup={x,y,type:types[(Math.random()*types.length)|0],t:0};return;
+  }
+}
+
+// ---- 子弹物理 ----
+function stepBullet(b,dt){
+  const sub=3;
+  const scale=dt/16;
+  for(let s=0;s<sub;s++){
+    b.x+=b.vx/sub*scale;b.y+=b.vy/sub*scale;
+    if(b.ghost){continue;} // 穿墙子弹跳过墙壁检测
+    for(const w of walls){
+      const cp=closestOnSeg(b.x,b.y,w);
+      let dx=b.x-cp.x,dy=b.y-cp.y,d=Math.hypot(dx,dy);
+      if(d<BULLET_R+WALL_T/2){
+        if(d<.001){d=1;dx=0;dy=-1;}
+        const nx=dx/d,ny=dy/d,dot=b.vx*nx+b.vy*ny;
+        b.vx-=2*dot*nx;b.vy-=2*dot*ny;
+        b.x+=nx*(BULLET_R+WALL_T/2-d);b.y+=ny*(BULLET_R+WALL_T/2-d);
+        snd('bounce');
+      }
+    }
+  }
+  b.life-=dt;
+}
+
+function fireBullet(tk,weapon){
+  if(tk.cd>0||!tk.alive)return;
+  const w=weapon||tk.weapon||'normal';
+  const cdMap={normal:200,gatling:80,frag:500,laser:0};
+  const spMap={normal:BULLET_SPD,gatling:BULLET_SPD*1.4,frag:BULLET_SPD*.9};
+  if(w==='laser'){fireLaser(tk);tk.cd=700;return;}
+  const live=bullets.filter(b=>b.owner===tk).length;
+  if(live>=MAX_BULLETS&&!rapidOn)return;
+  let bx=tk.x+Math.cos(tk.a)*(R+4),by=tk.y+Math.sin(tk.a)*(R+4);
+  for(const ww of walls){const cp=closestOnSeg(bx,by,ww);if(Math.hypot(bx-cp.x,by-cp.y)<BULLET_R+WALL_T/2){bx=tk.x;by=tk.y;break;}}
+  const sp=spMap[w]||BULLET_SPD;
+  const spread=w==='gatling'?(Math.random()-.5)*.1:0;
+  const a=tk.a+spread;
+  const col={normal:'#263238',gatling:'#f59e0b',frag:'#10b981',laser:'#a855f7'}[w]||'#263238';
+  bullets.push({x:bx,y:by,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+    life:BULLET_LIFE,owner:tk,age:0,kind:w,color:col,r:w==='frag'?5:BULLET_R,
+    ox:bx,oy:by,ghost:tk.ghost>0});
+  tk.cd=cdMap[w]||1800;
+  if(tk===you)snd('shoot');
+}
+
+// 激光
+let lasers=[];
+function fireLaser(tk){
+  let x=tk.x+Math.cos(tk.a)*(R+4),y=tk.y+Math.sin(tk.a)*(R+4);
+  for(const w of walls){const cp=closestOnSeg(x,y,w);if(Math.hypot(x-cp.x,y-cp.y)<BULLET_R+WALL_T/2){x=tk.x;y=tk.y;break;}}
+  let vx=Math.cos(tk.a),vy=Math.sin(tk.a);
+  const pts=[{x,y}];let d=0,bn=0;
+  while(d<8000){
+    x+=vx*2;y+=vy*2;d+=2;
+    if(x<ox||x>ox+COLS*CELL||y<oy||y>oy+ROWS*CELL)break;
+    for(const w of walls){
+      const cp=closestOnSeg(x,y,w);
+      let ex=x-cp.x,ey=y-cp.y,ed=Math.hypot(ex,ey);
+      if(ed<BULLET_R+WALL_T/2){
+        if(ed<.001){ed=1;ex=0;ey=-1;}
+        const nx=ex/ed,ny=ey/ed,dot=vx*nx+vy*ny;
+        vx-=2*dot*nx;vy-=2*dot*ny;
+        x+=nx*(BULLET_R+WALL_T/2-ed);y+=ny*(BULLET_R+WALL_T/2-ed);
+        pts.push({x,y});bn++;if(bn>=5){d=8000;break;}break;
+      }
+    }
+    if(d>R*3){
+      for(const t2 of[you,...aiList].filter(t=>t&&t.alive)){
+        if(!t2.alive)continue;
+        if(t2===tk)continue; // 激光不打自己
+        if(Math.hypot(x-t2.x,y-t2.y)<R+4){pts.push({x,y});lasers.push({pts:[...pts],t:0,owner:tk});hitTank(t2);return;}
+      }
+    }
+  }
+  pts.push({x,y});lasers.push({pts:[...pts],t:0,owner:tk});
+  if(tk===you)snd('shoot');
+}
+
+// 碎片弹
+function fragBurst(b){
+  explosions.push({x:b.x,y:b.y,t:0});
+  for(let k=0;k<8;k++){
+    const a=k/8*Math.PI*2;
+    bullets.push({x:b.x,y:b.y,vx:Math.cos(a)*BULLET_SPD*1.3,vy:Math.sin(a)*BULLET_SPD*1.3,
+      life:1400,owner:b.owner,age:300,kind:'shard',color:'#10b981',r:3});
+  }
+}
+
+function hitTank(tk,killer){
+  if(!tk.alive)return;
+  tk.alive=false;
+
+  // AI死了：分析死因，调整学习参数
+  if(tk===ai&&killer){
+    aiLearn.deaths++;
+    // Q学习：死亡大惩罚，保存Q表
+    if(qLastState>=0&&qLastAction>=0){
+      const qi=qLastState*Q_ACTIONS+qLastAction;
+      qTable[qi]+=ALPHA*(-10-qTable[qi]);
+    }
+    qEpsilon=Math.max(0.05,qEpsilon*0.95); // 探索率衰减
+    qSurviveFrames=0;
+    saveQ();
+    const dist=Math.hypot(killer.x-ai.x,killer.y-ai.y);
+    const isSelf=killer.owner===ai;
+    if(isSelf){
+      // 自杀：开火验证太宽松
+      aiLearn.fireTol=Math.max(0.08,aiLearn.fireTol-0.02);
+    } else if(dist<CELL*2){
+      // 近距离直射打死：实体检测不够
+      aiLearn.entityR=Math.min(R*5,aiLearn.entityR+R*0.3);
+    } else {
+      // 弹射打死：弹道预警不够
+      aiLearn.pathR=Math.min(R*6,aiLearn.pathR+R*0.3);
+    }
+    // 每死3次BFS更新加快
+    if(aiLearn.deaths%3===0){
+      aiLearn.bfsInterval=Math.max(50,aiLearn.bfsInterval-10);
+    }
+  }
+
+  const shards=[];
+  for(let i=0;i<10;i++){
+    const a=Math.random()*Math.PI*2,sp=1.5+Math.random()*3.5;
+    shards.push({x:tk.x,y:tk.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+      rot:Math.random()*Math.PI*2,rotV:(Math.random()-.5)*.25,
+      size:4+Math.random()*7,color:tk.color,dark:tk.dark});
+  }
+  explosions.push({x:tk.x,y:tk.y,t:0,shards});
+  snd('explode');
+
+  if(mapMode===6){
+    // 训练营：计分，AI死后1秒复活，玩家死了重开
+    if(tk!==you){
+      // AI死：玩家得分
+      sYou++;
+      document.getElementById('sYou').textContent=sYou;
+      document.getElementById('hud').style.display='flex';
+      setTimeout(()=>{
+        if(!roundActive)return;
+        const sp=[];
+        [you,...aiList].filter(t=>t&&t.alive).forEach(t=>sp.push({x:t.x,y:t.y}));
+        for(let t=0;t<50;t++){
+          const c=(Math.random()*COLS)|0,r=(Math.random()*ROWS)|0;
+          const x=ox+c*CELL+CELL/2,y=oy+r*CELL+CELL/2;
+          if(sp.every(p=>Math.hypot(x-p.x,y-p.y)>CELL*2)){
+            tk.x=x;tk.y=y;tk.a=Math.random()*Math.PI*2;
+            tk.alive=true;tk.cd=0;tk.weapon=null;tk.wammo=0;
+            break;
+          }
+        }
+      },1000);
+    } else {
+      // 玩家死：AI得分，重开回合
+      sAi++;
+      document.getElementById('sAi').textContent=sAi;
+      roundActive=false;
+      setTimeout(()=>startRound(),1000);
+    }
+    return;
+  }
+
+  if(mapMode===5){
+    // 1v3：玩家死了直接结束；AI全死才算赢
+    if(tk===you){
+      roundActive=false;
+      sAi++;
+      document.getElementById('sYou').textContent=sYou;
+      document.getElementById('sAi').textContent=sAi;
+      setTimeout(()=>{
+        document.getElementById('roundResult').textContent='被击中';
+        document.getElementById('roundResult').className='result lose';
+        document.getElementById('roundStat').textContent=`你 ${sYou} : ${sAi} 电脑`;
+        document.getElementById('roundScreen').classList.remove('hidden');
+        document.getElementById('ctrl').classList.remove('on');
+      },800);
+    } else {
+      // 检查是否所有AI都死了
+      const allDead=aiList.every(a=>!a||!a.alive);
+      if(allDead){
+        roundActive=false;
+        sYou++;
+        document.getElementById('sYou').textContent=sYou;
+        document.getElementById('sAi').textContent=sAi;
+        setTimeout(()=>{
+          document.getElementById('roundIcon').textContent='🏆';
+          document.getElementById('roundResult').textContent='全部击毁！';
+          document.getElementById('roundResult').className='result win';
+          document.getElementById('roundStat').textContent=`你 ${sYou} — ${sAi} 电脑`;
+          document.getElementById('roundScreen').classList.remove('hidden');
+          document.getElementById('ctrl').classList.remove('on');
+        },800);
+      }
+    }
+    return;
+  }
+
+  roundActive=false;
+  const youWin=aiList.includes(tk);
+  if(youWin){
+    sYou++;
+    if(qLastState>=0&&qLastAction>=0){
+      const qi=qLastState*Q_ACTIONS+qLastAction;
+      qTable[qi]+=ALPHA*(10-qTable[qi]);
+    }
+    saveQ();
+  }else{sAi++;aiLevel++;}
+  document.getElementById('sYou').textContent=sYou;
+  document.getElementById('sAi').textContent=sAi;
+  const lvlEl=document.getElementById('aiLvl');
+  if(lvlEl)lvlEl.textContent=aiLevel>0?`Lv${aiLevel}`:'';
+  setTimeout(()=>{
+    document.getElementById('roundResult').textContent=youWin?'命中！':'被击中';
+    document.getElementById('roundResult').className='result '+(youWin?'win':'lose');
+    document.getElementById('roundStat').textContent=`你 ${sYou} : ${sAi} 电脑`;
+    document.getElementById('roundScreen').classList.remove('hidden');
+    document.getElementById('ctrl').classList.remove('on');
+  },800);
+}
+
+// ---- 坦克移动（经典前进/后退/转向）----
+function moveTankClassic(tk,fwd,turn,dt,turnSpd,moveSpd){
+  const ts=turnSpd||TURN_SPD;
+  const ms=moveSpd||MOVE_SPD;
+  const scale=dt/16;
+  if(turn)tk.a+=turn*ts*scale;
+  if(fwd){
+    tk.x+=Math.cos(tk.a)*fwd*ms*scale;
+    tk.y+=Math.sin(tk.a)*fwd*ms*scale;
+  }
+  // 墙体碰撞+回避力（让坦克自然待在走廊中央）
+  for(const w of walls){
+    const cp=closestOnSeg(tk.x,tk.y,w);
+    let dx=tk.x-cp.x,dy=tk.y-cp.y,d=Math.hypot(dx,dy);
+    if(d<R+WALL_T/2+1){
+      if(d<.001){d=1;dx=0;dy=-1;}
+      // 推离墙壁
+      tk.x+=dx/d*(R+WALL_T/2+1-d);tk.y+=dy/d*(R+WALL_T/2+1-d);
+    }
+  }
+}
+
+// ---- AI ----
+
+function updateAI(dt,ai){
+  if(!ai.alive||!roundActive)return;
+  ai.cd-=dt;
+  // 训练营模式：AI不攻击，只躲避
+  const trainingMode=mapMode===6;
+
+  const ddx=you.x-ai.x, ddy=you.y-ai.y, dist=Math.hypot(ddx,ddy);
+  const aimA=Math.atan2(ddy,ddx);
+
+  // ── 卡住检测 ──────────────────────────────────────────
+  ai._lx=ai._lx??ai.x; ai._ly=ai._ly??ai.y; ai._stk=(ai._stk??0)+dt;
+  if(Math.hypot(ai.x-ai._lx,ai.y-ai._ly)>3){
+    ai._lx=ai.x;ai._ly=ai.y;ai._stk=0;ai._sd=null;
+  }
+  if(ai._stk>800){
+    ai._stk=0;ai._lx=ai.x;ai._ly=ai.y;
+    ai._sd=aimA+(Math.random()<.5?1:-1)*Math.PI*0.7;
+    ai._sdt=500;
+  }
+  if(ai._sd!=null){
+    ai._sdt-=dt;
+    if(ai._sdt<=0){ai._sd=null;}
+    else{
+      let da=ai._sd-ai.a; da=Math.atan2(Math.sin(da),Math.cos(da));
+      moveTankClassic(ai,1,Math.sign(da),dt,AI_TURN_SPD,AI_MOVE_SPD);
+      return;
+    }
+  }
+
+  // ── 弹道模拟核心 ───────────────────────────────────────
+  // 返回 'hit_self' | 'hit_player' | 'miss'
+  // skip: 起始跳过距离（避免起点自伤误判）
+  // 点到线段的最近距离
+  function ptSegDist(px,py,ax,ay,bx,by){
+    const dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;
+    if(L2<0.001)return Math.hypot(px-ax,py-ay);
+    const t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/L2));
+    return Math.hypot(px-ax-t*dx,py-ay-t*dy);
+  }
+
+  function simShot(sx,sy,angleRad,maxBounce,skip){
+    skip=skip??R*3; // 加大跳过范围，防止贴墙反弹打自己漏检
+    let vx=Math.cos(angleRad),vy=Math.sin(angleRad);
+    let x=sx,y=sy,d=0,bn=0;
+    const step=8,maxD=5000;
+    const hitR=R+BULLET_R; // 精确命中半径
+    while(d<maxD){
+      const px=x,py=y;
+      x+=vx*step;y+=vy*step;d+=step;
+      if(x<ox||x>ox+COLS*CELL||y<oy||y>oy+ROWS*CELL) return'miss';
+      let bounced=false;
+      for(const w of nearWalls(x,y)){
+        const cp=closestOnSeg(x,y,w);
+        let ex=x-cp.x,ey=y-cp.y,ed=Math.hypot(ex,ey);
+        if(ed<BULLET_R+WALL_T/2){
+          if(ed<0.001){ed=1;ex=0;ey=-1;}
+          const nx=ex/ed,ny=ey/ed,dot=vx*nx+vy*ny;
+          vx-=2*dot*nx;vy-=2*dot*ny;
+          const s=Math.hypot(vx,vy)||1;vx/=s;vy/=s;
+          x+=nx*(BULLET_R+WALL_T/2-ed+1);y+=ny*(BULLET_R+WALL_T/2-ed+1);
+          bn++;if(bn>maxBounce)return'miss';
+          bounced=true;break;
+        }
+      }
+      if(!bounced&&d>skip){
+        // 线段扫掠检测：这一步的线段和目标的最近距离
+        if(ptSegDist(ai.x,ai.y,px,py,x,y)<hitR)  return'hit_self';
+        if(ptSegDist(you.x,you.y,px,py,x,y)<hitR) return'hit_player';
+      }
+    }
+    return'miss';
+  }
+
+  const killAngle=ai._kill??null;
+
+  // 开火决策：直射+封路同时进行
+  // 辅助：验证弹道终点确实在玩家附近
+  function confirmShot(sx,sy,angle,maxB){
+    let vx=Math.cos(angle),vy=Math.sin(angle),x=sx,y=sy,d=0,bn=0;
+    const skip=R+BULLET_R; // 只跳过炮口本身，不跳过反弹后路径
+    while(d<5000){
+      const px=x,py=y;x+=vx*4;y+=vy*4;d+=4;
+      if(x<ox||x>ox+COLS*CELL||y<oy||y>oy+ROWS*CELL)return false;
+      let bounced=false;
+      for(const w of nearWalls(x,y)){
+        const cp=closestOnSeg(x,y,w);
+        let ex=x-cp.x,ey=y-cp.y,ed=Math.hypot(ex,ey);
+        if(ed<BULLET_R+WALL_T/2){
+          if(ed<.001){ed=1;ex=0;ey=-1;}
+          const nx=ex/ed,ny=ey/ed,dot=vx*nx+vy*ny;
+          vx-=2*dot*nx;vy-=2*dot*ny;
+          const s=Math.hypot(vx,vy)||1;vx/=s;vy/=s;
+          x+=nx*(BULLET_R+WALL_T/2-ed+1);y+=ny*(BULLET_R+WALL_T/2-ed+1);
+          bn++;if(bn>maxB)return false;bounced=true;break;
+        }
+      }
+      if(d>skip){
+        // 自伤检测——反弹前后都检测
+        if(Math.hypot(x-ai.x,y-ai.y)<R+BULLET_R)return false;
+        // 命中玩家——只在非反弹步检测
+        if(!bounced&&Math.hypot(x-you.x,y-you.y)<R+BULLET_R)return true;
+      }
+    }
+    return false;
+  }
+
+  // ── 扫描开火角度（每60ms）────────────────────────────
+  if(!trainingMode){ai._scanT=(ai._scanT??0)-dt;}
+  if(ai._scanT<=0&&!trainingMode){
+    ai._scanT=60;
+    ai._kill=null;      // 主要击杀角度（优先直射）
+    ai._suppress=null;  // 封路角度（弹射封走位）
+
+    const pvx=(you.x-(ai._ypx??you.x));
+    const pvy=(you.y-(ai._ypy??you.y));
+    ai._ypx=you.x;ai._ypy=you.y;
+    // 不替换you坐标——直接用真实位置，避免预判坐标误判
+    // 预判只用于移动目标方向，不用于弹道验证
+
+    // 距离越远允许弹射越多次，近了优先直射
+    const maxBounce=dist<CELL*2?0:dist<CELL*3?2:dist<CELL*5?4:5;
+
+    let bestBounces=999;
+    let bestSuppressBounces=999;
+
+    // 粗扫36角度找候选方向，再对候选区精扫5度
+    const coarseStep=10; // 10度粗扫
+    const fineRange=5;   // 候选区±5度精扫
+    const candidates=new Set();
+    for(let s=0;s<360;s+=coarseStep){
+      const angle=s/360*Math.PI*2;
+      let sx=ai.x+Math.cos(angle)*(R+4),sy=ai.y+Math.sin(angle)*(R+4);
+      let inW=false;
+      for(const w of nearWalls(sx,sy)){const cp=closestOnSeg(sx,sy,w);if(Math.hypot(sx-cp.x,sy-cp.y)<BULLET_R+WALL_T/2){inW=true;break;}}
+      if(inW)sx=ai.x,sy=ai.y;
+      if(confirmShot(sx,sy,angle,maxBounce)){
+        for(let d=-fineRange;d<=fineRange;d++)candidates.add((s+d+360)%360);
+      }
+    }
+    // 精扫候选方向
+    for(const s of candidates){
+      const angle=s/360*Math.PI*2;
+      let sx=ai.x+Math.cos(angle)*(R+4),sy=ai.y+Math.sin(angle)*(R+4);
+      let inW=false;
+      for(const w of nearWalls(sx,sy)){const cp=closestOnSeg(sx,sy,w);if(Math.hypot(sx-cp.x,sy-cp.y)<BULLET_R+WALL_T/2){inW=true;break;}}
+      if(inW){sx=ai.x;sy=ai.y;}
+
+      if(confirmShot(sx,sy,angle,maxBounce)){
+        let vx2=Math.cos(angle),vy2=Math.sin(angle),x2=sx,y2=sy,d2=0;
+        let bounces=0;
+        out:while(d2<5000){
+          const px2=x2,py2=y2;x2+=vx2*8;y2+=vy2*8;d2+=8;
+          if(x2<ox||x2>ox+COLS*CELL||y2<oy||y2>oy+ROWS*CELL)break;
+          for(const w of nearWalls(x2,y2)){
+            const cp=closestOnSeg(x2,y2,w);let ex=x2-cp.x,ey=y2-cp.y,ed=Math.hypot(ex,ey);
+            if(ed<BULLET_R+WALL_T/2){
+              if(ed<.001){ed=1;ex=0;ey=-1;}
+              const nx=ex/ed,ny=ey/ed,dot=vx2*nx+vy2*ny;
+              vx2-=2*dot*nx;vy2-=2*dot*ny;
+              const ss=Math.hypot(vx2,vy2)||1;vx2/=ss;vy2/=ss;
+              x2+=nx*(BULLET_R+WALL_T/2-ed+1);y2+=ny*(BULLET_R+WALL_T/2-ed+1);
+              bounces++;if(bounces>maxBounce)break out;break;
+            }
+          }
+          if(d2>R*3&&ptSegDist(you.x,you.y,px2,py2,x2,y2)<R+BULLET_R){
+            if(bounces<bestBounces){bestBounces=bounces;ai._kill=angle;}
+            break;
+          }
+        }
+      }
+
+      // 封路弹：找能打到你预测路径附近的弹射角度（不需要直接命中）
+      if(ai._kill!=null&&bestBounces===0&&maxBounce>=1){
+        // 已有直射角度，额外找封路弹射角度
+        if(simShot(sx,sy,angle,3,R*2)==='hit_player'&&angle!==ai._kill){
+          let vx3=Math.cos(angle),vy3=Math.sin(angle),x3=sx,y3=sy,d3=0,bn3=0;
+          out2:while(d3<5000){
+            const px3=x3,py3=y3;x3+=vx3*8;y3+=vy3*8;d3+=8;
+            if(x3<ox||x3>ox+COLS*CELL||y3<oy||y3>oy+ROWS*CELL)break;
+            for(const w of nearWalls(x3,y3)){
+              const cp=closestOnSeg(x3,y3,w);let ex=x3-cp.x,ey=y3-cp.y,ed=Math.hypot(ex,ey);
+              if(ed<BULLET_R+WALL_T/2){
+                if(ed<.001){ed=1;ex=0;ey=-1;}
+                const nx=ex/ed,ny=ey/ed,dot=vx3*nx+vy3*ny;
+                vx3-=2*dot*nx;vy3-=2*dot*ny;
+                const ss=Math.hypot(vx3,vy3)||1;vx3/=ss;vy3/=ss;
+                x3+=nx*(BULLET_R+WALL_T/2-ed+1);y3+=ny*(BULLET_R+WALL_T/2-ed+1);
+                bn3++;if(bn3>3)break out2;break;
+              }
+            }
+            if(d3>R*2&&ptSegDist(you.x,you.y,px3,py3,x3,y3)<R+BULLET_R+1){
+              if(bn3>=1&&bn3<bestSuppressBounces){
+                bestSuppressBounces=bn3;ai._suppress=angle;
+              }
+              break;
+            }
+          }
+        }
+      }
+    }
+    // 扫描结束
+  }
+
+  if(ai.cd<=0&&!trainingMode){
+    let sx=ai.x+Math.cos(ai.a)*(R+4),sy=ai.y+Math.sin(ai.a)*(R+4);
+    let inWall=false;
+    for(const w of nearWalls(sx,sy)){const cp=closestOnSeg(sx,sy,w);if(Math.hypot(sx-cp.x,sy-cp.y)<BULLET_R+WALL_T/2){inWall=true;break;}}
+    if(inWall){sx=ai.x;sy=ai.y;}
+    const maxRT=dist<CELL*2?0:dist<CELL*3?2:dist<CELL*5?4:5;
+
+    if(confirmShot(sx,sy,ai.a,maxRT)){
+      fireBullet(ai);
+    } else if(killAngle!=null){
+      let da=killAngle-ai.a;da=Math.atan2(Math.sin(da),Math.cos(da));
+      if(Math.abs(da)<aiLearn.fireTol){
+        let sx2=ai.x+Math.cos(killAngle)*(R+4),sy2=ai.y+Math.sin(killAngle)*(R+4);
+        let iw=false;
+        for(const w of nearWalls(sx2,sy2)){const cp=closestOnSeg(sx2,sy2,w);if(Math.hypot(sx2-cp.x,sy2-cp.y)<BULLET_R+WALL_T/2){iw=true;break;}}
+        if(iw){sx2=ai.x;sy2=ai.y;}
+        if(confirmShot(sx2,sy2,killAngle,maxRT)) fireBullet(ai);
+        else ai._kill=null;
+      }
+    }
+  }
+
+  // ── Q学习：感知当前状态（更新移至回合结束）────────────
+  let qNearB=null,qNearD=Infinity;
+  for(const b of bullets){const d=Math.hypot(b.x-ai.x,b.y-ai.y);if(d<qNearD){qNearD=d;qNearB=b;}}
+  const qState=getQState(ai.x,ai.y,you.x,you.y,qNearB,qNearD);
+  qLastState=qState;
+
+  // ── 躲玩家激光预瞄线 ────────────────────────────────
+  // 只有玩家持有激光且laserOn时才检测
+  if(you.weapon==='laser'&&you.alive){
+    const vx=Math.cos(you.a),vy=Math.sin(you.a);
+    let lx=you.x,ly=you.y,lvx=vx,lvy=vy,ld=0,lbn=0;
+    let onLaser=false,laserDodgeA=null;
+    while(ld<8000&&lbn<5){
+      lx+=lvx*3;ly+=lvy*3;ld+=3;
+      if(lx<ox||lx>ox+COLS*CELL||ly<oy||ly>oy+ROWS*CELL)break;
+      for(const w of walls){
+        const cp=closestOnSeg(lx,ly,w);
+        let ex=lx-cp.x,ey=ly-cp.y,ed=Math.hypot(ex,ey);
+        if(ed<BULLET_R+WALL_T/2){
+          if(ed<.001){ed=1;ex=0;ey=-1;}
+          const nx=ex/ed,ny=ey/ed,dot=lvx*nx+lvy*ny;
+          lvx-=2*dot*nx;lvy-=2*dot*ny;
+          const ss=Math.hypot(lvx,lvy)||1;lvx/=ss;lvy/=ss;
+          lx+=nx*(BULLET_R+WALL_T/2-ed);ly+=ny*(BULLET_R+WALL_T/2-ed);
+          lbn++;break;
+        }
+      }
+      // 激光经过AI附近
+      if(Math.hypot(lx-ai.x,ly-ai.y)<R*2.5){
+        onLaser=true;
+        // 垂直于激光方向躲
+        const perpL={x:-lvy,y:lvx};
+        const perpR={x:lvy,y:-lvx};
+        const side=(ai.x-lx)*(-lvy)+(ai.y-ly)*lvx;
+        const dir=side>=0?perpL:perpR;
+        const tx=ai.x+dir.x*R*3,ty=ai.y+dir.y*R*3;
+        let blocked=false;
+        for(const w of nearWalls(tx,ty)){
+          const cp=closestOnSeg(tx,ty,w);
+          if(Math.hypot(tx-cp.x,ty-cp.y)<R+WALL_T/2+1){blocked=true;break;}
+        }
+        laserDodgeA=blocked?Math.atan2(-dir.y,-dir.x):Math.atan2(dir.y,dir.x);
+        break;
+      }
+    }
+    if(onLaser&&laserDodgeA!=null){
+      ai.x+=Math.cos(laserDodgeA)*AI_MOVE_SPD*(dt/16);
+      ai.y+=Math.sin(laserDodgeA)*AI_MOVE_SPD*(dt/16);
+      for(const w of walls){
+        const cp=closestOnSeg(ai.x,ai.y,w);
+        let dx=ai.x-cp.x,dy=ai.y-cp.y,d=Math.hypot(dx,dy);
+        if(d<R+WALL_T/2+1){if(d<.001){d=1;dx=0;dy=-1;}ai.x+=dx/d*(R+WALL_T/2+1-d);ai.y+=dy/d*(R+WALL_T/2+1-d);}
+      }
+      // 炮管继续锁你
+      const tA=killAngle??aimA;
+      let daT=tA-ai.a;daT=Math.atan2(Math.sin(daT),Math.cos(daT));
+      ai.a+=Math.sign(daT)*Math.min(Math.abs(daT),AI_TURN_SPD*2*(dt/16));
+      return;
+    }
+  }
+
+  // ── 躲子弹：枚举16方向，优先最小位移，必要时跑远 ──────
+  const hitR=R+BULLET_R+2;
+  const DODGE_RANGE=CELL*4;
+
+  // 收集所有威胁子弹
+  const threatBullets=[];
+  for(const bp of bulletPaths){
+    if(!bp||!bp.bullet)continue;
+    const b=bp.bullet;
+    const bd=Math.hypot(b.x-ai.x,b.y-ai.y);
+    if(bd>DODGE_RANGE)continue;
+    const bmag=Math.hypot(b.vx,b.vy)||1;
+    const bvx=b.vx/bmag,bvy=b.vy/bmag;
+    const dx=ai.x-b.x,dy=ai.y-b.y;
+    const along=dx*bvx+dy*bvy;
+    if(along<0)continue; // 背后飞走不管
+    const perpDist=Math.abs(dx*(-bvy)+dy*bvx);
+    if(perpDist>hitR*3)continue; // 垂直距离够大不管
+    threatBullets.push({b,bvx,bvy});
+  }
+
+  let dodgeA=null;
+  let dodgeThreat=threatBullets.length>0;
+
+  if(dodgeThreat){
+    let bestScore=-Infinity;
+    // 枚举16方向，找对所有威胁子弹都最安全的方向
+    for(let k=0;k<16;k++){
+      const a=k/16*Math.PI*2;
+      const tx=ai.x+Math.cos(a)*CELL*0.6;
+      const ty=ai.y+Math.sin(a)*CELL*0.6;
+      if(tx<ox||tx>ox+COLS*CELL||ty<oy||ty>oy+ROWS*CELL)continue;
+      // 墙壁检查
+      let wallBlocked=false;
+      for(const w of nearWalls(tx,ty)){
+        const cp=closestOnSeg(tx,ty,w);
+        if(Math.hypot(tx-cp.x,ty-cp.y)<R+WALL_T/2+1){wallBlocked=true;break;}
+      }
+      if(wallBlocked)continue;
+      // 对所有威胁子弹评分：垂直距离之和
+      let score=0;
+      for(const{b,bvx,bvy} of threatBullets){
+        const dx=tx-b.x,dy=ty-b.y;
+        const perpDist=Math.abs(dx*(-bvy)+dy*bvx);
+        const directDist=Math.hypot(dx,dy);
+        score+=perpDist*2+directDist*0.3;
+      }
+      // 移动距离惩罚——优先小位移
+      const moveDist=Math.hypot(tx-ai.x,ty-ai.y);
+      score-=moveDist*0.5;
+      if(score>bestScore){bestScore=score;dodgeA=a;}
+    }
+    // 原地不动也参与比较
+    let stayScore=0;
+    for(const{b,bvx,bvy} of threatBullets){
+      const dx=ai.x-b.x,dy=ai.y-b.y;
+      stayScore+=Math.abs(dx*(-bvy)+dy*bvx)*2+Math.hypot(dx,dy)*0.3;
+    }
+    if(stayScore>=bestScore)dodgeA=null;
+  }
+
+  const dodgeUrgency=dodgeThreat?1:0;
+
+  // ── 移动 ──────────────────────────────────────────────
+  let moveA;
+  if(dodgeA!=null){
+    moveA=dodgeA;
+  } else if(trainingMode){
+    // 训练营：随机漫步，每隔一段时间换方向
+    ai._wanderT=(ai._wanderT??0)-dt;
+    if(ai._wanderT<=0||!ai._wanderA){
+      ai._wanderT=1500+Math.random()*2000;
+      ai._wanderA=Math.random()*Math.PI*2;
+    }
+    // 碰墙换方向
+    const wx=ai.x+Math.cos(ai._wanderA)*R*2,wy=ai.y+Math.sin(ai._wanderA)*R*2;
+    for(const w of nearWalls(wx,wy)){
+      const cp=closestOnSeg(wx,wy,w);
+      if(Math.hypot(wx-cp.x,wy-cp.y)<R+WALL_T/2+2){
+        ai._wanderA=Math.random()*Math.PI*2;
+        ai._wanderT=800+Math.random()*1000;
+        break;
+      }
+    }
+    moveA=ai._wanderA;
+  } else {
+    // BFS追你（无威胁时或探索时）
+    ai._bfsT=(ai._bfsT??0)-dt;
+    if(ai._bfsT<=0||!ai._wp){
+      ai._bfsT=aiLearn.bfsInterval;
+      ai._wp=bfsNextDir(ai.x,ai.y,you.x,you.y)||{x:you.x,y:you.y};
+    }
+    moveA=Math.atan2(ai._wp.y-ai.y,ai._wp.x-ai.x);
+    qLastAction=Math.round(moveA/(Math.PI*2)*16+16)%16;
+  }
+
+  // 道具顺手捡
+  if(powerup&&Math.hypot(ai.x-powerup.x,ai.y-powerup.y)<R+10){
+    ai.weapon=powerup.type;
+    ai.wammo={gatling:30,frag:4,laser:1}[powerup.type]||0;
+    if(powerup.type==='reveal'){ai.reveal=10000;}
+    if(powerup.type==='shrink'){ai.shrink=10000;}
+    if(powerup.type==='ghost'){ai.ghost=5000;}
+    powerup=null;
+    explosions.push({x:ai.x,y:ai.y,t:0,soft:true});snd('powerup');
+    setTimeout(()=>placePowerup(),5000+Math.random()*3000);
+  }
+
+  // 转向+前进：有killAngle时炮管转向它，车身继续按moveA走
+  // 躲避时直接往目标方向平移，不等转身
+  if(dodgeA!=null){
+    // 小幅横移，速度只有0.8倍，不全力逃
+    ai.x+=Math.cos(dodgeA)*AI_MOVE_SPD*0.8*(dt/16);
+    ai.y+=Math.sin(dodgeA)*AI_MOVE_SPD*0.8*(dt/16);
+    // 炮管继续锁你，不因为躲避而改变瞄准
+    const targetA=killAngle??aimA;
+    let daT=targetA-ai.a;daT=Math.atan2(Math.sin(daT),Math.cos(daT));
+    ai.a+=Math.sign(daT)*Math.min(Math.abs(daT),AI_TURN_SPD*2*(dt/16));
+    // 墙壁碰撞
+    for(const w of walls){
+      const cp=closestOnSeg(ai.x,ai.y,w);
+      let dx=ai.x-cp.x,dy=ai.y-cp.y,d=Math.hypot(dx,dy);
+      if(d<R+WALL_T/2+1){if(d<.001){d=1;dx=0;dy=-1;}ai.x+=dx/d*(R+WALL_T/2+1-d);ai.y+=dy/d*(R+WALL_T/2+1-d);}
+    }
+    return;
+  }
+
+  let finalTurn,finalFwd;
+  // 有直射killAngle时，同时检查是否能发封路弹
+  if(killAngle!=null&&ai._suppress!=null&&ai.cd<=0){
+    // 封路弹：如果现在朝向接近suppress角度，顺手发一发
+    const daSup=ai._suppress-ai.a;
+    const daSupN=Math.atan2(Math.sin(daSup),Math.cos(daSup));
+    if(Math.abs(daSupN)<0.3){
+      let sxs=ai.x+Math.cos(ai._suppress)*(R+4),sys=ai.y+Math.sin(ai._suppress)*(R+4);
+      let iws=false;
+      for(const w of nearWalls(sxs,sys)){const cp=closestOnSeg(sxs,sys,w);if(Math.hypot(sxs-cp.x,sys-cp.y)<BULLET_R+WALL_T/2){iws=true;break;}}
+      if(iws){sxs=ai.x;sys=ai.y;}
+      if(simShot(sxs,sys,ai._suppress,3,R*2)==='hit_player')fireBullet(ai);
+    }
+  }
+  if(killAngle!=null){
+    // 炮管转向killAngle
+    let daK=killAngle-ai.a;daK=Math.atan2(Math.sin(daK),Math.cos(daK));
+    ai.a+=Math.sign(daK)*Math.min(Math.abs(daK),AI_TURN_SPD*2*(dt/16));
+    finalTurn=0;
+    // 车身用BFS航点走，不直接撞墙冲你
+    let daM=moveA-ai.a;daM=Math.atan2(Math.sin(daM),Math.cos(daM));
+    finalFwd=Math.cos(daM)>-0.3?1:-1;
+  } else {
+    let da=moveA-ai.a;da=Math.atan2(Math.sin(da),Math.cos(da));
+    finalTurn=Math.abs(da)>0.06?Math.sign(da):0;
+    finalFwd=Math.cos(da)>-0.3?1:-1;
+  }
+  moveTankClassic(ai,finalFwd,finalTurn,dt,AI_TURN_SPD,AI_MOVE_SPD);
+}
+
+// ---- 绘制 ----
+function drawMaze(){
+  ctx.fillStyle='#f0f0f0';
+  ctx.fillRect(ox,oy,COLS*CELL,ROWS*CELL);
+  ctx.strokeStyle='#263238';ctx.lineWidth=WALL_T;ctx.lineCap='square';
+  for(const w of walls){ctx.beginPath();ctx.moveTo(w.x1,w.y1);ctx.lineTo(w.x2,w.y2);ctx.stroke();}
+}
+
+function drawTank(tk){
+  if(!tk.alive)return;
+  const sc=tk.shrink>0?0.18:1;
+  ctx.save();
+  ctx.translate(tk.x,tk.y);ctx.rotate(tk.a);
+  if(tk.ghost>0)ctx.globalAlpha=0.45;
+  ctx.scale(sc,sc);
+
+  const W=R*1.7,H=R*1.5; // 车身宽高
+
+  // 左右履带（两条矩形块）
+  ctx.fillStyle=tk.dark;
+  // 左履带
+  ctx.fillRect(-W*0.5,-H*0.72,W,H*0.28);
+  // 右履带
+  ctx.fillRect(-W*0.5,H*0.44,W,H*0.28);
+  // 履带细节纹路
+  ctx.strokeStyle='rgba(0,0,0,0.25)';ctx.lineWidth=1;
+  for(let i=0;i<4;i++){
+    ctx.beginPath();ctx.moveTo(-W*0.5+i*(W/3.5),-H*0.72);ctx.lineTo(-W*0.5+i*(W/3.5),-H*0.44);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-W*0.5+i*(W/3.5),H*0.44);ctx.lineTo(-W*0.5+i*(W/3.5),H*0.72);ctx.stroke();
+  }
+
+  // 车身主体（方形，中间）
+  ctx.fillStyle=tk.color;
+  ctx.strokeStyle='rgba(0,0,0,0.5)';ctx.lineWidth=1.5;
+  ctx.fillRect(-W*0.42,-H*0.42,W*0.84,H*0.84);
+  ctx.strokeRect(-W*0.42,-H*0.42,W*0.84,H*0.84);
+
+  // 炮管（细长，从炮塔中心偏前伸出）
+  ctx.fillStyle=tk.dark;
+  ctx.fillRect(-R*0.1,-R*0.18,R*1.5,R*0.36);
+  ctx.strokeStyle='rgba(0,0,0,0.4)';ctx.lineWidth=1;
+  ctx.strokeRect(-R*0.1,-R*0.18,R*1.5,R*0.36);
+
+  // 炮塔（圆形，居中）
+  const grad=ctx.createRadialGradient(-R*0.15,-R*0.15,0,0,0,R*0.55);
+  grad.addColorStop(0,tk.color);grad.addColorStop(1,tk.dark);
+  ctx.beginPath();ctx.arc(0,0,R*0.55,0,Math.PI*2);
+  ctx.fillStyle=grad;ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,0.45)';ctx.lineWidth=1.5;ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawBullets(){
+  for(const b of bullets){
+    ctx.save();
+    if(b.ghost)ctx.globalAlpha=0.5;
+    ctx.fillStyle=b.color;
+    ctx.shadowColor=b.color;ctx.shadowBlur=6;
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.fill();
+    ctx.restore();
+  }
+  ctx.shadowBlur=0;
+}
+
+function drawLasers(){
+  for(const L of lasers){
+    const a=1-L.t/320;if(a<=0)continue;
+    ctx.strokeStyle=`rgba(168,85,247,${a*.8})`;ctx.lineWidth=4*a;ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(L.pts[0].x,L.pts[0].y);
+    for(let i=1;i<L.pts.length;i++)ctx.lineTo(L.pts[i].x,L.pts[i].y);ctx.stroke();
+    ctx.strokeStyle=`rgba(255,255,255,${a*.9})`;ctx.lineWidth=2*a;
+    ctx.beginPath();ctx.moveTo(L.pts[0].x,L.pts[0].y);
+    for(let i=1;i<L.pts.length;i++)ctx.lineTo(L.pts[i].x,L.pts[i].y);ctx.stroke();
+  }
+}
+
+function drawAimLine(){
+  if(!you.alive||!roundActive)return;
+
+  // 子弹轨迹：从子弹当前位置开始画，走过的部分消失
+  if(you.reveal>0||mapMode===2||mapMode===4){
+    for(const bp of bulletPaths){
+      if(!bp||!bp.bullet)continue;
+      const b=bp.bullet;
+      // 先模拟收集路径点
+      let x=b.x,y=b.y,vx=b.vx,vy=b.vy,bd=0,bn=0;
+      const remainD=b.life/16*Math.hypot(b.vx,b.vy);
+      const linePts=[{x,y}];
+      while(bd<remainD){
+        x+=vx*0.3;y+=vy*0.3;bd+=Math.hypot(vx,vy)*0.3;
+        if(x<ox||x>ox+COLS*CELL||y<oy||y>oy+ROWS*CELL)break;
+        if(!b.ghost){
+          for(const w of walls){
+            const cp=closestOnSeg(x,y,w);
+            let ex=x-cp.x,ey=y-cp.y,ed=Math.hypot(ex,ey);
+            if(ed<BULLET_R+WALL_T/2){
+              if(ed<.001){ed=1;ex=0;ey=-1;}
+              const nx=ex/ed,ny=ey/ed,dot=vx*nx+vy*ny;
+              vx-=2*dot*nx;vy-=2*dot*ny;
+              x+=nx*(BULLET_R+WALL_T/2-ed);y+=ny*(BULLET_R+WALL_T/2-ed);
+              bn++;if(bn>8)break;break;
+            }
+          }
+        }
+        linePts.push({x,y});
+      }
+      // 算你到这条线的最近距离决定颜色
+      let minLineDist=Infinity;
+      for(let i=1;i<linePts.length;i++){
+        const d=ptSegDist(you.x,you.y,linePts[i-1].x,linePts[i-1].y,linePts[i].x,linePts[i].y);
+        if(d<minLineDist)minLineDist=d;
+      }
+      const col=minLineDist<R?'rgba(239,83,80,0.9)':minLineDist<R*2?'rgba(251,191,36,0.8)':'rgba(120,120,120,0.4)';
+      ctx.save();ctx.setLineDash([3,4]);
+      ctx.strokeStyle=col;
+      ctx.lineWidth=1.5;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(linePts[0].x,linePts[0].y);
+      for(let i=1;i<linePts.length;i++)ctx.lineTo(linePts[i].x,linePts[i].y);
+      ctx.stroke();ctx.setLineDash([]);ctx.restore();
+    }
+  }
+
+  // 通用预瞄线绘制函数
+  function drawAimRay(color){
+    const vx=Math.cos(you.a),vy=Math.sin(you.a);
+    // 从坦克中心出发，skip前R+CELL距离避免贴墙穿墙
+    let x=you.x,y=you.y,bvx=vx,bvy=vy,d=0,bn=0;
+    ctx.save();ctx.strokeStyle=color;ctx.lineWidth=1;ctx.setLineDash([5,6]);
+    ctx.beginPath();ctx.moveTo(x,y);
+    while(d<8000&&bn<5){
+      x+=bvx*3;y+=bvy*3;d+=3;
+      if(x<ox||x>ox+COLS*CELL||y<oy||y>oy+ROWS*CELL)break;
+      for(const w of walls){
+        const cp=closestOnSeg(x,y,w);
+        let ex=x-cp.x,ey=y-cp.y,ed=Math.hypot(ex,ey);
+        if(ed<BULLET_R+WALL_T/2){
+          if(ed<.001){ed=1;ex=0;ey=-1;}
+          const nx=ex/ed,ny=ey/ed,dot=bvx*nx+bvy*ny;
+          bvx-=2*dot*nx;bvy-=2*dot*ny;
+          const ss=Math.hypot(bvx,bvy)||1;bvx/=ss;bvy/=ss;
+          x+=nx*(BULLET_R+WALL_T/2-ed);y+=ny*(BULLET_R+WALL_T/2-ed);
+          ctx.lineTo(x,y);bn++;if(bn>=5)break;break;
+        }
+      }
+      ctx.lineTo(x,y);
+    }
+    ctx.stroke();ctx.setLineDash([]);ctx.restore();
+  }
+
+  if(you.weapon==='laser') {drawAimRay('rgba(168,85,247,0.6)');return;}
+  if(you.aim>0) drawAimRay('rgba(59,130,246,0.7)');
+}
+
+function drawTrainingPowerups(dt){
+  const cols={gatling:'#f59e0b',frag:'#10b981',laser:'#a855f7',reveal:'#06b6d4',shrink:'#f43f5e',ghost:'#6366f1',aim:'#3b82f6'};
+  const icons={gatling:'⋙',frag:'✸',laser:'⚡',reveal:'👁',shrink:'🐜',ghost:'👻',aim:'🎯'};
+  for(const tp of trainingPowerups){
+    tp.t+=dt;
+    const bob=Math.sin(tp.t*.005)*2;
+    const x=tp.x,y=tp.y+bob,s=7;
+    ctx.save();
+    ctx.shadowColor=cols[tp.type];ctx.shadowBlur=6;
+    ctx.fillStyle='#fff';ctx.strokeStyle=cols[tp.type];ctx.lineWidth=1.5;
+    ctx.beginPath();
+    const px=x-s,py=y-s,pw=s*2,ph=s*2,pr=3;
+    ctx.moveTo(px+pr,py);ctx.arcTo(px+pw,py,px+pw,py+ph,pr);ctx.arcTo(px+pw,py+ph,px,py+ph,pr);ctx.arcTo(px,py+ph,px,py,pr);ctx.arcTo(px,py,px+pw,py,pr);ctx.closePath();
+    ctx.fill();ctx.stroke();
+    ctx.shadowBlur=0;ctx.fillStyle=cols[tp.type];
+    ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(icons[tp.type],x,y+1);ctx.restore();
+  }
+}
+
+function drawPowerup(dt){
+  if(!powerup)return;
+  powerup.t+=dt;
+  const bob=Math.sin(powerup.t*.005)*3;
+  const x=powerup.x,y=powerup.y+bob,s=12;
+  const cols={gatling:'#f59e0b',frag:'#10b981',laser:'#a855f7',reveal:'#06b6d4',shrink:'#f43f5e',ghost:'#6366f1',aim:'#3b82f6'};
+  const icons={gatling:'⋙',frag:'✸',laser:'⚡',reveal:'👁',shrink:'🐜',ghost:'👻',aim:'🎯'};
+  ctx.save();
+  ctx.shadowColor=cols[powerup.type];ctx.shadowBlur=12;
+  ctx.fillStyle='#fff';ctx.strokeStyle=cols[powerup.type];ctx.lineWidth=2.5;
+  ctx.beginPath();
+  const px=x-s,py=y-s,pw=s*2,ph=s*2,pr=5;
+  ctx.moveTo(px+pr,py);ctx.arcTo(px+pw,py,px+pw,py+ph,pr);ctx.arcTo(px+pw,py+ph,px,py+ph,pr);ctx.arcTo(px,py+ph,px,py,pr);ctx.arcTo(px,py,px+pw,py,pr);ctx.closePath();
+  ctx.fill();ctx.stroke();
+  ctx.shadowBlur=0;ctx.fillStyle=cols[powerup.type];
+  ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(icons[powerup.type],x,y+1);ctx.restore();
+}
+
+function drawExplosions(dt){
+  for(let i=explosions.length-1;i>=0;i--){
+    const e=explosions[i];e.t+=dt;
+    if(e.soft){
+      const p=e.t/350;if(p>=1){explosions.splice(i,1);continue;}
+      ctx.strokeStyle=`rgba(168,85,247,${(1-p)*0.8})`;ctx.lineWidth=2*(1-p);
+      ctx.beginPath();ctx.arc(e.x,e.y,6+p*18,0,Math.PI*2);ctx.stroke();
+    } else {
+      const dur=900,p=e.t/dur;if(p>=1){explosions.splice(i,1);continue;}
+      // 多层冲击波
+      for(let ring=0;ring<3;ring++){
+        const rp=Math.max(0,p-ring*0.15);if(rp<=0)continue;
+        const rp2=Math.min(1,rp*1.5);
+        const alpha=(1-rp2)*0.7;
+        const r=6+rp*28+ring*8;
+        ctx.strokeStyle=`rgba(255,${120+ring*40},0,${alpha})`;
+        ctx.lineWidth=(3-ring)*(1-rp2)+0.5;
+        ctx.beginPath();ctx.arc(e.x,e.y,r,0,Math.PI*2);ctx.stroke();
+      }
+      // 火焰核心
+      if(p<0.4){
+        const fp=p/0.4;
+        const grad=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,14*(1-fp*0.5));
+        grad.addColorStop(0,`rgba(255,255,200,${1-fp})`);
+        grad.addColorStop(0.4,`rgba(255,160,0,${(1-fp)*0.9})`);
+        grad.addColorStop(1,'rgba(255,60,0,0)');
+        ctx.beginPath();ctx.arc(e.x,e.y,14*(1-fp*0.5),0,Math.PI*2);
+        ctx.fillStyle=grad;ctx.fill();
+      }
+      // 碎片
+      if(e.shards){
+        for(const s of e.shards){
+          s.x+=s.vx*dt/16;s.y+=s.vy*dt/16;
+          s.vx*=0.94;s.vy*=0.94;
+          s.rot+=s.rotV*dt/16;
+          const a=Math.max(0,1-p*1.4);
+          ctx.save();ctx.globalAlpha=a;
+          ctx.translate(s.x,s.y);ctx.rotate(s.rot);
+          ctx.fillStyle=s.color;ctx.strokeStyle=s.dark;ctx.lineWidth=1;
+          // 每块碎片形状不同
+          ctx.beginPath();
+          const sz=s.size*(1-p*0.3);
+          ctx.moveTo(-sz,0);ctx.lineTo(-sz*0.3,-sz);
+          ctx.lineTo(sz*0.5,-sz*0.4);ctx.lineTo(sz,sz*0.3);
+          ctx.lineTo(0,sz);ctx.closePath();
+          ctx.fill();ctx.stroke();
+          // 拖尾
+          ctx.strokeStyle=`rgba(255,120,0,${a*0.5})`;ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-s.vx*3,-s.vy*3);ctx.stroke();
+          ctx.restore();
+        }
+      }
+      // 烟雾粒子
+      if(!e.smoke){
+        e.smoke=[];
+        for(let k=0;k<8;k++){
+          const a=Math.random()*Math.PI*2,sp=0.3+Math.random()*0.8;
+          e.smoke.push({x:e.x,y:e.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+            r:3+Math.random()*4,life:0.3+Math.random()*0.4});
+        }
+      }
+      for(const sm of e.smoke){
+        sm.x+=sm.vx*dt/16;sm.y+=sm.vy*dt/16;sm.vx*=0.97;sm.vy*=0.97;
+        const sp=Math.max(0,p-sm.life);const sa=Math.max(0,0.35-sp*0.8);
+        if(sa<=0)continue;
+        const sr=sm.r*(1+sp*3);
+        const grad=ctx.createRadialGradient(sm.x,sm.y,0,sm.x,sm.y,sr);
+        grad.addColorStop(0,`rgba(80,80,80,${sa})`);
+        grad.addColorStop(1,'rgba(80,80,80,0)');
+        ctx.beginPath();ctx.arc(sm.x,sm.y,sr,0,Math.PI*2);
+        ctx.fillStyle=grad;ctx.fill();
+      }
+    }
+  }
+}
+
+// ---- 音效 ----
+let AC=null;
+function getAC(){if(!AC)AC=new(AudioContext||webkitAudioContext)();return AC;}
+let _lastShoot=0,_lastBounce=0;
+function snd(t){
+  try{
+    const ac=getAC(),now=ac.currentTime,g=ac.createGain();g.connect(ac.destination);
+    if(t==='shoot'){
+      const n=performance.now();if(n-_lastShoot<120)return;_lastShoot=n;
+      const buf=ac.createBuffer(1,ac.sampleRate*.25,ac.sampleRate);
+      const d=buf.getChannelData(0);
+      for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.2);
+      const s=ac.createBufferSource();s.buffer=buf;
+      const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=160;f.Q.value=2;
+      const f2=ac.createBiquadFilter();f2.type='peaking';f2.frequency.value=75;f2.gain.value=16;
+      s.connect(f);f.connect(f2);f2.connect(g);
+      g.gain.setValueAtTime(1,now);g.gain.exponentialRampToValueAtTime(.001,now+.24);s.start(now);
+    }else if(t==='bounce'){
+      const n=performance.now();if(n-_lastBounce<60)return;_lastBounce=n;
+      const o=ac.createOscillator();o.connect(g);o.type='sine';
+      o.frequency.setValueAtTime(520,now);o.frequency.exponentialRampToValueAtTime(260,now+.07);
+      g.gain.setValueAtTime(.09,now);g.gain.exponentialRampToValueAtTime(.001,now+.08);
+      o.start(now);o.stop(now+.09);
+    }else if(t==='explode'){
+      const buf=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);
+      const d=buf.getChannelData(0);
+      for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.5);
+      const s=ac.createBufferSource();s.buffer=buf;
+      const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=350;
+      s.connect(f);f.connect(g);
+      g.gain.setValueAtTime(.5,now);g.gain.exponentialRampToValueAtTime(.001,now+.3);s.start(now);
+    }else if(t==='powerup'){
+      const o=ac.createOscillator();o.connect(g);o.type='sine';
+      o.frequency.setValueAtTime(380,now);o.frequency.exponentialRampToValueAtTime(860,now+.16);
+      g.gain.setValueAtTime(.2,now);g.gain.exponentialRampToValueAtTime(.001,now+.2);
+      o.start(now);o.stop(now+.2);
+    }
+  }catch(e){}
+}
+
+// ---- 输入 ----
+// 摇杆输入
+let mvx=0,mvy=0;
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');
+let sActive=false,sId=null,scx=0,scy=0;
+function stickStart(e){
+  const t=e.changedTouches?e.changedTouches[0]:e;
+  sActive=true;sId=e.changedTouches?t.identifier:'m';
+  const r=stick.getBoundingClientRect();scx=r.left+r.width/2;scy=r.top+r.height/2;
+  stickMove(e);e.preventDefault();
+}
+function stickMove(e){
+  if(!sActive)return;
+  let t;if(e.changedTouches){t=[...e.changedTouches].find(x=>x.identifier===sId);if(!t)return;}else t=e;
+  let dx=t.clientX-scx,dy=t.clientY-scy;
+  const max=30,d=Math.hypot(dx,dy);
+  if(d>max){dx=dx/d*max;dy=dy/d*max;}
+  knob.style.left=(20+dx)+'px';knob.style.top=(20+dy)+'px';
+  mvx=dx/max;mvy=dy/max;e.preventDefault();
+}
+function stickEnd(){sActive=false;mvx=0;mvy=0;knob.style.left='20px';knob.style.top='20px';}
+stick.addEventListener('touchstart',stickStart,{passive:false});
+stick.addEventListener('touchmove',stickMove,{passive:false});
+stick.addEventListener('touchend',stickEnd);
+stick.addEventListener('touchcancel',stickEnd);
+stick.addEventListener('mousedown',stickStart);
+window.addEventListener('mousemove',e=>{if(sActive&&sId==='m')stickMove(e);});
+window.addEventListener('mouseup',e=>{if(sId==='m')stickEnd();});
+
+let fireHeld=false,fireInterval=null;
+function startFire(){
+  fireBullet(you);
+  if(mapMode===6){
+    fireHeld=true;
+    fireInterval=setInterval(()=>{if(fireHeld)fireBullet(you);},50);
+  }
+}
+function stopFire(){
+  fireHeld=false;
+  if(fireInterval){clearInterval(fireInterval);fireInterval=null;}
+}
+document.getElementById('fire').addEventListener('touchstart',e=>{startFire();e.preventDefault();},{passive:false});
+document.getElementById('fire').addEventListener('touchend',stopFire);
+document.getElementById('fire').addEventListener('touchcancel',stopFire);
+document.getElementById('fire').addEventListener('mousedown',startFire);
+document.getElementById('fire').addEventListener('mouseup',stopFire);
+
+// 1v3视野切换——reveal和aim独立控制
+let revealOn=false,aimOn=false,laserOn=false;
+const revealBtn=document.getElementById('revealBtn');
+const aimBtn=document.getElementById('aimBtn');
+const laserBtn=document.getElementById('laserBtn');
+revealBtn.addEventListener('click',()=>{
+  revealOn=!revealOn;
+  revealBtn.style.background=revealOn?'rgba(6,182,212,0.85)':'rgba(100,100,100,0.5)';
+  revealBtn.style.boxShadow=revealOn?'0 6px 0 #065f70,0 10px 24px rgba(6,182,212,0.4)':'0 6px 0 #333,0 10px 24px rgba(0,0,0,0.3)';
+  if(you)you.reveal=revealOn?Infinity:0;
+});
+aimBtn.addEventListener('click',()=>{
+  aimOn=!aimOn;
+  aimBtn.style.background=aimOn?'rgba(59,130,246,0.85)':'rgba(100,100,100,0.5)';
+  aimBtn.style.boxShadow=aimOn?'0 6px 0 #1a3a6b,0 10px 24px rgba(59,130,246,0.4)':'0 6px 0 #333,0 10px 24px rgba(0,0,0,0.3)';
+  if(you)you.aim=aimOn?Infinity:0;
+});
+let rapidOn=false;
+const rapidBtn=document.getElementById('rapidBtn');
+rapidBtn.addEventListener('click',()=>{
+  rapidOn=!rapidOn;
+  rapidBtn.style.background=rapidOn?'rgba(234,179,8,0.85)':'rgba(100,100,100,0.5)';
+  rapidBtn.style.boxShadow=rapidOn?'0 6px 0 #92400e,0 10px 24px rgba(234,179,8,0.4)':'0 6px 0 #333,0 10px 24px rgba(0,0,0,0.3)';
+});
+
+laserBtn.addEventListener('click',()=>{
+  laserOn=!laserOn;
+  laserBtn.style.background=laserOn?'rgba(168,85,247,0.85)':'rgba(100,100,100,0.5)';
+  laserBtn.style.boxShadow=laserOn?'0 6px 0 #6b21a8,0 10px 24px rgba(168,85,247,0.4)':'0 6px 0 #333,0 10px 24px rgba(0,0,0,0.3)';
+  if(you){
+    if(laserOn){you.weapon='laser';you.wammo=Infinity;}
+    else{you.weapon=null;you.wammo=0;}
+  }
+});
+
+let fpsActual=0,fpsFrameCount=0,fpsLastTime=performance.now();
+
+// 暂停逻辑
+let paused=false;
+const pauseBtn=document.getElementById('pauseBtn');
+const pauseMenu=document.getElementById('pauseMenu');
+document.getElementById('resumeBtn').onclick=()=>{
+  paused=false;
+  pauseMenu.classList.add('hidden');
+  last=performance.now();
+  requestAnimationFrame(loop);
+};
+document.getElementById('pauseMenuBtn').onclick=()=>{
+  paused=false;pauseMenu.classList.add('hidden');
+  goMenu();
+};
+pauseBtn.onclick=()=>{
+  if(!paused){paused=true;pauseMenu.classList.remove('hidden');}
+  else{paused=false;pauseMenu.classList.add('hidden');last=performance.now();requestAnimationFrame(loop);}
+};
+
+// ---- 自定义布局 ----
+const DRAGGABLE_IDS=['stick','fire','pauseBtn'];
+
+function loadLayout(){
+  try{
+    const saved=JSON.parse(localStorage.getItem('tankLayout')||'{}');
+    for(const id of DRAGGABLE_IDS){
+      const el=document.getElementById(id);
+      if(!el)continue;
+      const pos=saved[id];
+      if(pos){
+        el.style.left=pos.left+'px';
+        el.style.top=pos.top+'px';
+        el.style.right='auto';
+        el.style.bottom='auto';
+      }
+    }
+  }catch(e){}
+}
+
+function saveLayout(){
+  const data={};
+  for(const id of DRAGGABLE_IDS){
+    const el=document.getElementById(id);
+    if(!el)continue;
+    const r=el.getBoundingClientRect();
+    data[id]={left:r.left,top:r.top};
+  }
+  localStorage.setItem('tankLayout',JSON.stringify(data));
+}
+
+let layoutMode=false;
+const layoutBtn=document.getElementById('layoutBtn');
+const layoutDone=document.getElementById('layoutDone');
+const dragHint=document.getElementById('dragHint');
+let dragEl=null,dragOX=0,dragOY=0;
+
+function enterLayoutMode(){
+  layoutMode=true;
+  dragHint.classList.add('on');
+  layoutDone.style.display='block';
+  // 把所有可拖元素转为绝对定位
+  for(const id of DRAGGABLE_IDS){
+    const el=document.getElementById(id);
+    if(!el||el.style.display==='none')continue;
+    const r=el.getBoundingClientRect();
+    el.style.position='fixed';
+    el.style.left=r.left+'px';
+    el.style.top=r.top+'px';
+    el.style.right='auto';
+    el.style.bottom='auto';
+    el.style.outline='2px dashed rgba(79,195,247,0.8)';
+    el.style.cursor='move';
+    el.style.pointerEvents='auto';
+  }
+}
+
+function exitLayoutMode(){
+  layoutMode=false;
+  dragHint.classList.remove('on');
+  layoutDone.style.display='none';
+  for(const id of DRAGGABLE_IDS){
+    const el=document.getElementById(id);
+    if(!el)continue;
+    el.style.outline='';
+    el.style.cursor='';
+  }
+  saveLayout();
+}
+
+layoutBtn.onclick=()=>{if(!layoutMode)enterLayoutMode();};
+layoutDone.onclick=exitLayoutMode;
+
+function onDragStart(e){
+  if(!layoutMode)return;
+  const t=e.touches?e.touches[0]:e;
+  // 找到最近的可拖元素
+  for(const id of DRAGGABLE_IDS){
+    const el=document.getElementById(id);
+    if(!el||el.style.display==='none')continue;
+    const r=el.getBoundingClientRect();
+    if(t.clientX>=r.left&&t.clientX<=r.right&&t.clientY>=r.top&&t.clientY<=r.bottom){
+      dragEl=el;
+      dragOX=t.clientX-r.left;
+      dragOY=t.clientY-r.top;
+      e.preventDefault();
+      break;
+    }
+  }
+}
+function onDragMove(e){
+  if(!dragEl)return;
+  const t=e.touches?e.touches[0]:e;
+  dragEl.style.left=(t.clientX-dragOX)+'px';
+  dragEl.style.top=(t.clientY-dragOY)+'px';
+  e.preventDefault();
+}
+function onDragEnd(){dragEl=null;}
+
+window.addEventListener('touchstart',onDragStart,{passive:false});
+window.addEventListener('touchmove',onDragMove,{passive:false});
+window.addEventListener('touchend',onDragEnd);
+window.addEventListener('mousedown',onDragStart);
+window.addEventListener('mousemove',onDragMove);
+window.addEventListener('mouseup',onDragEnd);
+
+// 清掉旧的按钮位置记录（只保留stick/fire）
+try{
+  const saved=JSON.parse(localStorage.getItem('tankLayout')||'{}');
+  const keep={};
+  if(saved.stick)keep.stick=saved.stick;
+  if(saved.fire)keep.fire=saved.fire;
+  localStorage.setItem('tankLayout',JSON.stringify(keep));
+}catch(e){}
+// 页面加载时恢复布局
+loadLayout();
+
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='w'||k==='arrowup')mvy=-1;
+  if(k==='s'||k==='arrowdown')mvy=1;
+  if(k==='a'||k==='arrowleft')mvx=-1;
+  if(k==='d'||k==='arrowright')mvx=1;
+  if(e.key===' ')fireBullet(you);
+});
+window.addEventListener('keyup',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='w'||k==='s'||k==='arrowup'||k==='arrowdown')mvy=0;
+  if(k==='a'||k==='d'||k==='arrowleft'||k==='arrowright')mvx=0;
+});
+
+// ---- 主循环 ----
+let running=false,last=performance.now();
+function loop(now){
+  if(!running||paused)return;
+  const dt=Math.min(now-last,40);last=now;
+  // 实际帧率统计
+  fpsFrameCount++;
+  if(now-fpsLastTime>=1000){
+    fpsActual=Math.round(fpsFrameCount*1000/(now-fpsLastTime));
+    fpsFrameCount=0;fpsLastTime=now;
+    const el=document.getElementById('fpsDisplay');
+    if(el)el.textContent='帧率：'+fpsActual+' fps';
+  }
+  // 每帧预计算所有子弹弹道，AI和绘制共用
+  // bulletPaths：只有子弹列表变化时才重算（弹道固定，无需每帧重算）
+  bulletPaths=bullets.map(b=>{
+    if(!b._path||!b._path.pts)b._path={pts:calcBulletPath(b),owner:b.owner,isYou:b.owner===you,bullet:b};
+    return b._path;
+  });
+  ctx.clearRect(0,0,W,H);
+
+  if(roundActive){
+    const scale=dt/16;
+    // 摇杆控制：任意方向移动
+    const mag=Math.hypot(mvx,mvy);
+    if(mag>0.12){
+      const targetA=Math.atan2(mvy,mvx);
+      let diff=targetA-you.a;
+      diff=Math.atan2(Math.sin(diff),Math.cos(diff));
+      // 统一转向前进，不倒车——转速随角度差自适应，偏差大时转快
+      const turnRate=Math.min(Math.abs(diff), TURN_SPD*scale*(1+Math.abs(diff)));
+      you.a+=Math.sign(diff)*turnRate;
+      // 对准程度决定前进速度：完全对准时全速，偏差大时慢一点但不停
+      const alignment=Math.max(0.2, Math.cos(diff));
+      const sp=MOVE_SPD*Math.min(1,mag)*alignment*scale;
+      you.x+=Math.cos(you.a)*sp;you.y+=Math.sin(you.a)*sp;
+      for(const w of walls){const cp=closestOnSeg(you.x,you.y,w);let dx=you.x-cp.x,dy=you.y-cp.y,d=Math.hypot(dx,dy);if(d<R+WALL_T/2+1){if(d<.001){d=1;dx=0;dy=-1;}you.x+=dx/d*(R+WALL_T/2+1-d);you.y+=dy/d*(R+WALL_T/2+1-d);}}
+    }
+    if(you.cd>0)you.cd-=dt;
+    if(rapidOn)you.cd=0;
+    if(you.reveal>0&&you.reveal!==Infinity)you.reveal-=dt; else if(you.reveal<=0&&you.reveal!=null){you.reveal=null;if(you.weapon==='reveal')you.weapon=null;}
+    if(you.shrink>0)you.shrink-=dt; else if(you.shrink<=0&&you.shrink!=null){you.shrink=null;if(you.weapon==='shrink')you.weapon=null;}
+    if(you.ghost>0)you.ghost-=dt; else if(you.ghost<=0&&you.ghost!=null){you.ghost=null;if(you.weapon==='ghost')you.weapon=null;}
+    if(you.aim>0&&you.aim!==Infinity)you.aim-=dt; else if(you.aim<=0&&you.aim!=null){you.aim=null;if(you.weapon==='aim')you.weapon=null;}
+    for(const a of aiList){if(!a)continue;
+      if(a.reveal>0)a.reveal-=dt; if(a.reveal<=0)a.reveal=null;
+      if(a.shrink>0)a.shrink-=dt; if(a.shrink<=0)a.shrink=null;
+      if(a.ghost>0)a.ghost-=dt; if(a.ghost<=0)a.ghost=null;
+      if(a.aim>0)a.aim-=dt; if(a.aim<=0)a.aim=null;
+    }
+
+    // 训练营道具拾取（永久，捡了立刻补回来）
+    if(mapMode===6&&trainingPowerups.length>0){
+      for(let ti=trainingPowerups.length-1;ti>=0;ti--){
+        const tp=trainingPowerups[ti];
+        tp.t+=dt;
+        const targets=[you,...aiList].filter(t=>t&&t.alive);
+        for(const tk of targets){
+          if(Math.hypot(tk.x-tp.x,tk.y-tp.y)<R+12){
+            const isAI=tk!==you;
+            const dur=isAI?5000:Infinity;
+            // 清掉所有旧技能，新技能覆盖
+            tk.reveal=null;tk.shrink=null;tk.ghost=null;tk.aim=null;
+            tk.weapon=tp.type;
+            tk.wammo={gatling:30,frag:4,laser:1}[tp.type]||0;
+            if(tp.type==='reveal'){tk.reveal=dur;tk.weapon=null;}
+            if(tp.type==='shrink'){tk.shrink=dur;tk.weapon=null;}
+            if(tp.type==='ghost'){tk.ghost=dur;tk.weapon=null;}
+            if(tp.type==='aim'){tk.aim=dur;tk.weapon=null;}
+            explosions.push({x:tk.x,y:tk.y,t:0,soft:true});snd('powerup');
+            trainingPowerups.splice(ti,1);
+            // 1秒后补回这个道具
+            const savedType=tp.type,savedX=tp.x,savedY=tp.y;
+            setTimeout(()=>{if(roundActive)trainingPowerups.push({x:savedX,y:savedY,type:savedType,t:0,permanent:true});},1000);
+            break;
+          }
+        }
+      }
+    }
+
+    // 道具拾取
+    if(powerup){
+      const targets=[you,...aiList].filter(t=>t&&t.alive);
+      for(const tk of targets){
+        if(tk.alive&&Math.hypot(tk.x-powerup.x,tk.y-powerup.y)<R+10){
+          // 清掉所有旧技能，新技能覆盖
+          tk.reveal=null;tk.shrink=null;tk.ghost=null;tk.aim=null;
+          tk.weapon=powerup.type;
+          tk.wammo={gatling:30,frag:4,laser:1}[powerup.type]||0;
+          if(powerup.type==='reveal'){tk.reveal=10000;tk.weapon=null;}
+          if(powerup.type==='shrink'){tk.shrink=5000;tk.weapon=null;}
+          if(powerup.type==='ghost'){tk.ghost=5000;tk.weapon=null;}
+          if(powerup.type==='aim'){tk.aim=15000;tk.weapon=null;}
+          powerup=null;
+          explosions.push({x:tk.x,y:tk.y,t:0,soft:true});snd('powerup');
+          setTimeout(()=>placePowerup(),5000+Math.random()*3000);break;
+        }
+      }
+    }
+
+    // 子弹更新
+    for(let i=bullets.length-1;i>=0;i--){
+      const b=bullets[i];b.age+=dt;
+      stepBullet(b,dt);
+      if(b.life<=0){
+        if(b.kind==='frag')fragBurst(b);
+        bullets.splice(i,1);continue;
+      }
+      if(b.kind==='frag'&&b.age>900){fragBurst(b);bullets.splice(i,1);continue;}
+      // 命中
+      let hit=false;
+      const targets=[you,...aiList].filter(t=>t&&t.alive);
+      for(const tk of targets){
+        if(!tk.alive)continue;
+        if(tk===b.owner&&b.age<150)continue;
+        {
+          const tkR=tk.shrink>0?R*0.15:R;
+          const rr=(tk===b.owner)?tkR:tkR+b.r;
+          if(Math.hypot(b.x-tk.x,b.y-tk.y)<rr){
+            if(b.kind==='frag')fragBurst(b);
+            bullets.splice(i,1);hitTank(tk,b);hit=true;break;
+          }
+        }
+      }
+      if(hit)break;
+    }
+
+    for(let i=lasers.length-1;i>=0;i--){lasers[i].t+=dt;if(lasers[i].t>320)lasers.splice(i,1);}
+    for(const a of aiList)if(a&&a.alive)updateAI(dt,a);
+  }
+
+  drawMaze();
+  drawAimLine();
+  if(mapMode===6)drawTrainingPowerups(dt);else drawPowerup(dt);
+  drawLasers();
+  drawBullets();
+  drawTank(you);
+  for(const a of aiList)if(a)drawTank(a);
+  drawExplosions(dt);
+
+  requestAnimationFrame(loop);
+}
+
+// ---- 流程 ----
+function startRound(){
+  spawnRound();
+  paused=false;
+  pauseMenu.classList.add('hidden');
+  document.getElementById('ctrl').classList.add('on');
+  pauseBtn.style.display='block';
+  document.getElementById('roundScreen').classList.add('hidden');
+  last=performance.now();
+  running=true;
+  requestAnimationFrame(loop);
+}
+function startGame(){
+  sYou=0;sAi=0;
+  document.getElementById('sYou').textContent=0;
+  document.getElementById('sAi').textContent=0;
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('overScreen').classList.add('hidden');
+  const is5=mapMode===5;
+  revealBtn.style.display=is5?'block':'none';
+  aimBtn.style.display=is5?'block':'none';
+  laserBtn.style.display=is5?'block':'none';
+  rapidBtn.style.display=mapMode===6?'block':'none';
+  // 强制重置位置到默认值
+  revealBtn.style.cssText=revealBtn.style.cssText.replace(/left:[^;]+;?/g,'').replace(/top:[^;]+;?/g,'').replace(/right:[^;]+;?/g,'').replace(/bottom:[^;]+;?/g,'');
+  revealBtn.style.left='50%';revealBtn.style.marginLeft='-20px';revealBtn.style.bottom='120px';revealBtn.style.top='';revealBtn.style.right='';
+  aimBtn.style.left='50%';aimBtn.style.marginLeft='-20px';aimBtn.style.bottom='72px';aimBtn.style.top='';aimBtn.style.right='';
+  laserBtn.style.left='50%';laserBtn.style.marginLeft='-20px';laserBtn.style.bottom='24px';laserBtn.style.top='';laserBtn.style.right='';
+  rapidBtn.style.left='50%';rapidBtn.style.marginLeft='-20px';rapidBtn.style.bottom='90px';rapidBtn.style.top='';rapidBtn.style.right='';
+  loadLayout();
+  revealOn=false;aimOn=false;laserOn=false;rapidOn=false;
+  revealBtn.style.background='rgba(100,100,100,0.5)';
+  revealBtn.style.boxShadow='0 6px 0 #333,0 10px 24px rgba(0,0,0,0.3)';
+  aimBtn.style.background='rgba(100,100,100,0.5)';
+  aimBtn.style.boxShadow='0 6px 0 #333,0 10px 24px rgba(0,0,0,0.3)';
+  laserBtn.style.background='rgba(100,100,100,0.5)';
+  laserBtn.style.boxShadow='0 6px 0 #333,0 10px 24px rgba(0,0,0,0.3)';
+  startRound();
+}
+
+document.querySelectorAll('.mapBtn').forEach(btn=>{
+  btn.onclick=()=>{mapMode=parseInt(btn.dataset.map);startGame();};
+});
+document.getElementById('nextBtn').onclick=startRound;
+document.getElementById('againBtn').onclick=startGame;
+function goMenu(){
+  running=false;paused=false;
+  pauseBtn.style.display='none';
+  rapidBtn.style.display='none';
+  document.getElementById('ctrl').classList.remove('on');
+  document.getElementById('roundScreen').classList.add('hidden');
+  document.getElementById('overScreen').classList.add('hidden');
+  document.getElementById('pauseMenu').classList.add('hidden');
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('startScreen').classList.remove('hidden');
+  sYou=0;sAi=0;
+  document.getElementById('sYou').textContent=0;
+  document.getElementById('sAi').textContent=0;
+}
+document.getElementById('menuBtn1').onclick=goMenu;
+document.getElementById('menuBtn2').onclick=goMenu;
+window.addEventListener('resize',()=>{
+  layout();
+  // 重建迷宫和墙壁空间哈希，防止横竖屏切换后墙壁坐标错乱
+  if(roundActive){genMaze();}
+});
+})();
+</script>
+</body>
+</html>
